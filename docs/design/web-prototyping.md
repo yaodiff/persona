@@ -37,8 +37,22 @@ the full document before applying it. Keep the rewritten import as an unaccepted
 
 Example CLI operations (use an approved, authenticated account; consult the installed CLI's help for its version):
 
+Create a source copy using the full file rather than a generative summary, then compare its readback:
+
 ```sh
-stitch upload design /path/to/persona/DESIGN.md --project <project-id>
+python3 - /path/to/persona/DESIGN.md "<project-id>" <<'PYTHON'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+theme = {"bodyFont": "INTER", "headlineFont": "INTER", "labelFont": "INTER",
+         "colorMode": "LIGHT", "roundness": "ROUND_EIGHT", "customColor": "#111113",
+         "designMd": Path(sys.argv[1]).read_text()}
+payload = {"designSystem": {"displayName": "Persona Web", "theme": theme}}
+subprocess.run(["stitch", "create", "design-system", "--project", sys.argv[2],
+                "--json", json.dumps(payload)], check=True)
+PYTHON
 stitch upload screen /path/to/baseline.png --project <project-id> --title "Task detail / light / 390"
 stitch edit screen <reference-screen-id> --project <project-id> --prompt "Make only the annotated change; preserve the reference components and layout, using the canonical DESIGN.md supplied as context."
 ```
