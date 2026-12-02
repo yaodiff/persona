@@ -1,1 +1,2 @@
-Conflict acceptance fixture: active Agent head
+Conflict acceptance fixture: fresh head after durable forwarding fix
+2026-12-02T20:51:33.418470+00:00
