@@ -1,1 +1,1 @@
-Conflict acceptance fixture: baseline
+Conflict acceptance fixture: active Agent head
