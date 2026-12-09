@@ -148,7 +148,7 @@ import { ChatSidebarButton } from "../ShellSwitch";
 import { useArchived } from "../../lib/agent-archives";
 import { UltracodeLostNote } from "./Ultracode";
 import { isUltracodeQueued, ultracodeQueueDone } from "../../lib/ultracode";
-import { ChatActionsContext, liveValue, type ChatActions } from "./chat-actions";
+import { ChatActionsContext, liveValue, registerChatActions, type ChatActions } from "./chat-actions";
 import { preloadQueuePanel, QueueStrip } from "./QueueStrip";
 import { agentQueuesFollowUp, followUpDeliveryMode, type FollowUpDeliveryMode } from "./follow-up-delivery";
 import type { QueueCandidate, QueueSnapshot } from "./queue-entries";
@@ -4061,6 +4061,11 @@ function ActiveChatView({ mid, sid, assistant, assistantManager, starting: launc
   const addCommentImages = useCallback<CommentImagePicker>(async (target, files, signal) => {
     await commentImagesRef.current?.(target, files, signal);
   }, []);
+  const commentImagePicker = canCompose && !composerDisabled && !editingLast ? addCommentImages : undefined;
+  useEffect(() => {
+    if (notFound || !mid || !sid) return;
+    return registerChatActions(mid, sid, { actions, onAddCommentImages: commentImagePicker });
+  }, [notFound, mid, sid, actions, commentImagePicker]);
   const composerBlocked = gate.blocked ?? noRowBlock;
   const composerPlaceholder = offlineLine || (
     waitsFirst ? t("chat-chatview.codex_first_placeholder") :
@@ -4522,7 +4527,7 @@ function ActiveChatView({ mid, sid, assistant, assistantManager, starting: launc
               </Suspense>
             ) : <ChatTail {...slotPage} />}
           </div>
-          <Suspense fallback={null}><CommentMarks scroller={scroller} jump={landRow} visitMessage={visitCommentMessage} onAddImages={canCompose && !composerDisabled && !editingLast ? addCommentImages : undefined} /></Suspense>
+          <Suspense fallback={null}><CommentMarks scroller={scroller} jump={landRow} visitMessage={visitCommentMessage} onAddImages={commentImagePicker} /></Suspense>
         </div>
         {/* NavRail uses the natural right gutter beside the centered transcript, where the user's own messages sit. */}
         {railOn && (
@@ -5545,7 +5550,9 @@ export const Header = memo(function Header({
       {session && <SideChatDialog open={dialog === "side"} onClose={() => setDialog(null)} session={session} />}
       <LinkTodoDialog open={linkTodoOpen} session={session} onClose={() => setLinkTodoOpen(false)} />
       <MoveToDirectionDialog open={moveDirectionOpen} session={session} onClose={() => setMoveDirectionOpen(false)} />
-      {session && sharingOpen && <SharingDialog key={`${session.machine_id}/${session.session_id}/${session.manager ?? ""}`} session={session} targetKind={assistant || main ? "assistant" : "agent"} onClose={() => setSharingOpen(false)} />}
+      {/* the link is titled as this header names the chat, not with a placeholder ("New chat", a folder's name) */}
+      {session && sharingOpen && <SharingDialog key={`${session.machine_id}/${session.session_id}/${session.manager ?? ""}`} session={session} targetKind={assistant || main ? "assistant" : "agent"}
+        title={main || direction || primaryTab || (assistant ? conversationTitle(session) !== t("assistant-conversations.untitled") : session.title?.trim()) ? title : undefined} onClose={() => setSharingOpen(false)} />}
       {assistantDialogs}
     </header>
     </>
