@@ -146,18 +146,14 @@ class ControlRuntime(
     }
 
     private suspend fun handle(call: persona.platform.control.protocol.ControlCall, reply: CallReply) {
-        val deadline = call.deadlineMs?.takeIf { it > 0 }
-        if (deadline == null) {
+        // deadline_ms is a relative bound in milliseconds (the hub clamps and forwards its own wait
+        // budget); it is not an absolute epoch timestamp.
+        val budget = call.deadlineMs?.takeIf { it > 0 }?.coerceAtMost(60_000L)
+        if (budget == null) {
             dispatch(call, reply)
             return
         }
-        val remaining = deadline - System.currentTimeMillis()
-        if (remaining <= 0) {
-            sendErrorOnce(reply, ControlErrorCode.TIMEOUT, "call deadline already passed",
-                ControlErrorCode.SentState.NO)
-            return
-        }
-        val completed = withTimeoutOrNull(remaining) { dispatch(call, reply); true }
+        val completed = withTimeoutOrNull(budget) { dispatch(call, reply); true }
         if (completed == null) {
             // The deadline backstop: cancel device work and answer once. The interrupted op may
             // race to report INTERRUPTED; the CAS guard keeps a single terminal result.
