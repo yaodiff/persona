@@ -100,6 +100,9 @@ import persona.feature.machines.rememberSidebarUsage
 import persona.feature.settings.*
 import persona.feature.terminal.terminalEntries
 import persona.platform.notify.Notify
+import persona.platform.control.ControlBridgeProvider
+import persona.platform.control.ControlSettingsRoute
+import persona.platform.control.ControlSettingsScreen
 import persona.platform.phonetools.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -1245,12 +1248,18 @@ internal fun PersonaShell(session: ShellSession, openNavigation: MutableState<((
                 SettingsWithTools(if (shell.automation) null else tools, navigator) { ShellSettings(services, navigator, shell) }
             }
             entry<SettingsPageRoute> { route ->
-                if (route.page == SettingsPage.PhoneData && session.phone != null) PhoneToolsScreen(session.phone, navigator)
+                if (route.page == SettingsPage.PhoneData && session.phone != null) PhoneToolsScreen(session.phone, navigator,
+                    onOpenPhoneControl = { navigator.navigate(ControlSettingsRoute) })
                 else ShellSettings(services, navigator, shell, route.page.toInitialPage())
             }
             entry<PairingRoute> { ShellSettings(services, navigator, shell, "pair") }
-            entry<PhoneToolsRoute> { session.phone?.let { PhoneToolsScreen(it, navigator) }
+            entry<PhoneToolsRoute> { session.phone?.let { PhoneToolsScreen(it, navigator,
+                    onOpenPhoneControl = { navigator.navigate(ControlSettingsRoute) }) }
                 ?: UnavailablePage(stringResource(R.string.app_unavailable_phone_tools), navigator) }
+            entry<ControlSettingsRoute> {
+                ControlSettingsScreen(ControlBridgeProvider.get(LocalContext.current), navigator,
+                    hubSupportsControl = session.features.value.contains("phone_control_v1"))
+            }
             session.terminal?.let { terminalEntries(navigator, it, { key -> sessions.firstOrNull { s -> s.key == key }?.displayTitle },
                 panes = shell.terminalPanes.takeIf { session.demo == null }, sessions = session.sessions,
                 routed = shell::groupTerminal,
@@ -1548,12 +1557,18 @@ internal fun PersonaShell(session: ShellSession, openNavigation: MutableState<((
                   val settingsEntries = entryProvider<NavKey> {
                       entry<SettingsRoute> { ShellSettings(services, settingsNavigator, shell, onClose = { settingsOpened = false }) }
                       entry<SettingsPageRoute> { route ->
-                          if (route.page == SettingsPage.PhoneData && session.phone != null) PhoneToolsScreen(session.phone, settingsNavigator)
+                          if (route.page == SettingsPage.PhoneData && session.phone != null) PhoneToolsScreen(session.phone, settingsNavigator,
+                              onOpenPhoneControl = { settingsNavigator.navigate(ControlSettingsRoute) })
                           else ShellSettings(services, settingsNavigator, shell, route.page.toInitialPage())
                       }
                       entry<PairingRoute> { ShellSettings(services, settingsNavigator, shell, "pair") }
-                      entry<PhoneToolsRoute> { session.phone?.let { PhoneToolsScreen(it, settingsNavigator) }
+                      entry<PhoneToolsRoute> { session.phone?.let { PhoneToolsScreen(it, settingsNavigator,
+                              onOpenPhoneControl = { settingsNavigator.navigate(ControlSettingsRoute) }) }
                           ?: UnavailablePage(stringResource(R.string.app_unavailable_phone_tools), settingsNavigator) }
+                      entry<ControlSettingsRoute> {
+                          ControlSettingsScreen(ControlBridgeProvider.get(LocalContext.current), settingsNavigator,
+                              hubSupportsControl = session.features.value.contains("phone_control_v1"))
+                      }
                       assistantEntries(settingsNavigator)
                       settingsDetailEntries(settingsNavigator, services, askSubscriptions)
                   }

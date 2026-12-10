@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":core:contracts"))
     implementation(project(":core:navigation"))
     implementation(project(":core:designsystem"))
+    implementation(project(":platform:control"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.lifecycle.compose)

@@ -2,7 +2,7 @@ import { managedProvider } from "../lib/compatibility";
 // Settings (docs/web/web.md): appearance, where the assistant runs, "Models" (every launcher: rc-file and PATH ones synced, the
 // built-in claude, Persona ones kept by the hub — docs/integrations/launchers.md), this browser and the other devices, about. The same data as the app's Settings.
 import { BASE, stripBase } from "../lib/base";
-import { href, subscribeRoute } from "../lib/router";
+import { href, navigate, subscribeRoute } from "../lib/router";
 import { takeOverlayEntry } from "../lib/back-close";
 import { useScrollMemory } from "../lib/scroll-memory";
 import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1650,6 +1650,15 @@ function Devices() {
 
   return (
     <>
+      <Group anchor="android-control-entry">
+        <Row
+          icon="phone"
+          label={t("android-control.entry_title")}
+          hint={t("android-control.entry_hint")}
+          wrapHint
+          onClick={() => navigate({ name: "android-control" })}
+        />
+      </Group>
       {!data && !error && <Loading />}
       {error && <div className="mb-4 flex items-center gap-3">
         <p role="alert" className="min-w-0 flex-1 text-[13px] break-words text-red">{error}</p>

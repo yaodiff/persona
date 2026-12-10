@@ -104,5 +104,18 @@
                 android:resource="@xml/capsule_keeper" />
         </service>
 
+        <service
+            android:name="persona.android.control.PersonaControlService"
+            android:exported="false"
+            android:label="@string/app_control_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/persona_control_accessibility" />
+        </service>
+
     </application>
 </manifest>

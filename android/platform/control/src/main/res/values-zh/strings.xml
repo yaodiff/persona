@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_route_title">手机控制</string>
+    <string name="control_title">手机控制</string>
+    <string name="control_intro">允许 Persona 在你要求时查看当前屏幕并操作，所有数据只经过你自己的 hub，不会发给其他人。</string>
+    <string name="control_step_what_title">可以做什么</string>
+    <string name="control_step_what_body">读取屏幕文字与布局、截图、点击、滑动、滚动和输入。所有动作都在这台手机上执行。</string>
+    <string name="control_step_privacy_title">数据只到你的 hub</string>
+    <string name="control_step_privacy_body">屏幕内容和图片只通过与你自己 Persona hub 的连接传输，本应用不会留存。</string>
+    <string name="control_step_safety_title">敏感操作仍会先问你</string>
+    <string name="control_step_safety_body">支付、发送消息和删除内容始终需要你先批准。Persona 无法绕过锁屏。</string>
+    <string name="control_step_enable_title">开启无障碍</string>
+    <string name="control_step_enable_body">允许后，请打开系统「无障碍」设置并启用「Persona 手机控制」。仅在启用期间服务可用。</string>
+    <string name="control_allow_continue">允许并打开设置</string>
+    <string name="control_open_accessibility">打开无障碍设置</string>
+    <string name="control_revoke">关闭并撤销授权</string>
+    <string name="control_revoke_confirm">这会清除应用内同意并停止所有控制调用，之后可以再次开启。</string>
+    <string name="control_status_header">状态</string>
+    <string name="control_consent_switch">允许手机控制</string>
+    <string name="control_consent_label">应用内授权</string>
+    <string name="control_service_label">系统无障碍</string>
+    <string name="control_status_consent_on">已由你授权</string>
+    <string name="control_status_consent_off">未授权</string>
+    <string name="control_status_service_on">无障碍服务已开启</string>
+    <string name="control_status_service_off">无障碍服务未开启</string>
+    <string name="control_status_connected">服务当前已连接</string>
+    <string name="control_status_disconnected">服务未连接</string>
+    <string name="control_status_generation">代次 %1$d</string>
+    <string name="control_test_header">测试</string>
+    <string name="control_test_look">查看当前屏幕</string>
+    <string name="control_test_running">读取中…</string>
+    <string name="control_test_nodes">读取到 %1$d 个节点</string>
+    <string name="control_test_truncated">节点树达到上限，已截断</string>
+    <string name="control_test_failed">无法读取屏幕：%1$s</string>
+    <string name="control_test_secure">当前窗口禁止截图，但仍可读取文字树。</string>
+    <string name="control_hub_required">当前连接的 hub 尚不支持手机控制，请升级你的 hub。</string>
+    <string name="control_background_note">复用现有的 Persona 连接在后台保持通道可达，不会新增常驻服务或通知。</string>
+    <string name="control_last_look">上次读屏：%1$d 毫秒，%2$d 个节点</string>
+    <string name="control_last_error">最后错误：%1$s</string>
+    <string name="control_diagnostic_header">诊断</string>
+    <string name="control_refresh">刷新状态</string>
+</resources>

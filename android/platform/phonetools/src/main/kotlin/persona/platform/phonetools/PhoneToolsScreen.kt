@@ -32,7 +32,12 @@ import kotlinx.serialization.Serializable
 @Serializable @SerialName("persona.platform.phonetools.PhoneToolsRoute") data object PhoneToolsRoute : NavKey
 
 @Composable
-fun PhoneToolsScreen(runtime: PhoneToolsRuntime, navigator: Navigator) {
+fun PhoneToolsScreen(
+    runtime: PhoneToolsRuntime,
+    navigator: Navigator,
+    /** Opens the independent phone-control (accessibility) setup page; null hides the entry. */
+    onOpenPhoneControl: (() -> Unit)? = null,
+) {
     val enabled by runtime.settings.enabled.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -62,6 +67,18 @@ fun PhoneToolsScreen(runtime: PhoneToolsRuntime, navigator: Navigator) {
         item {
             Text(stringResource(R.string.phonetools_intro),
                 Modifier.padding(bottom = 16.dp.dense), style = PersonaTheme.type.callout, color = PersonaTheme.palette.ink2)
+        }
+        if (onOpenPhoneControl != null) {
+            item {
+                JGroupItem(GroupPosition.Single, Modifier.padding(bottom = persona.core.designsystem.Tokens.Space.m.dense)) {
+                    JRow(
+                        stringResource(persona.platform.control.R.string.control_route_title),
+                        subtitle = stringResource(persona.platform.control.R.string.control_intro),
+                        leadingIcon = persona.core.designsystem.icons.PersonaIcons.phone,
+                        onClick = onOpenPhoneControl,
+                    )
+                }
+            }
         }
         items(PhoneSource.entries, key = { it.name }) { source ->
             val status = remember(revision, source, healthGranted) {

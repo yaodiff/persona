@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The control service itself is registered by the app module so its component name and
+     accessibility metadata stay in the app manifest; this library contributes no components. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

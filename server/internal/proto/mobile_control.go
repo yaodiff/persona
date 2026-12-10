@@ -33,6 +33,11 @@ type MobileControlResult struct {
 	Status  string               `json:"status,omitempty"`
 	Screen  *MobileScreen        `json:"screen,omitempty"`
 	Image   *MobileImage         `json:"image,omitempty"`
+	// Screenshot is the do-step's optional after-action frame (the Android build nests it under "screenshot").
+	Screenshot *MobileImage      `json:"screenshot,omitempty"`
+	Effect     string             `json:"effect,omitempty"`
+	ClickMethod string           `json:"click_method,omitempty"`
+	ElapsedMS  int64             `json:"elapsed_ms,omitempty"`
 	Error   *MobileControlError  `json:"error,omitempty"`
 	Capabilities map[string]bool `json:"capabilities,omitempty"`
 	// Delivery is the last action's delivery semantics for op=do: sent | not_sent | unknown.
@@ -57,11 +62,20 @@ type MobileControlStatus struct {
 	AccessibilityOn  bool             `json:"accessibility_enabled"`
 	Consent          bool             `json:"consent"`
 	Generation       int64            `json:"generation,omitempty"`
+	// Control is the app's nested state block (current Android build sends consent/generation there).
+	Control          *MobileControlState `json:"control,omitempty"`
 	Capabilities     map[string]bool `json:"capabilities,omitempty"`
 	Screen           *MobileDeviceState `json:"screen,omitempty"`
 	Device           *MobileDeviceInfo `json:"device,omitempty"`
 	AppVersion       string           `json:"app_version,omitempty"`
 	UpdatedAtMS      int64            `json:"updated_at_ms,omitempty"`
+}
+
+// MobileControlState is the nested "control" object some app builds send.
+type MobileControlState struct {
+	Consent    bool  `json:"consent"`
+	Generation int64 `json:"generation,omitempty"`
+	State      string `json:"state,omitempty"`
 }
 
 // MobileDeviceState is the screen/lock state.
@@ -80,6 +94,8 @@ type MobileDeviceInfo struct {
 	DisplayID   int     `json:"display_id,omitempty"`
 	SDKInt      int     `json:"sdk_int,omitempty"`
 	AppVersion  string  `json:"app_version,omitempty"`
+	Interactive bool    `json:"interactive,omitempty"`
+	Locked      bool    `json:"locked,omitempty"`
 }
 
 // MobileScreen is one normalized read of the active window tree plus its app/device context.

@@ -112,4 +112,6 @@
     <string name="app_capsule_keeper_channel">悬浮胶囊</string>
     <string name="app_capsule_keeper_off_title">悬浮胶囊的保持常驻被关闭了</string>
     <string name="app_capsule_keeper_off_text">更新后系统关闭了「Persona 悬浮胶囊」无障碍服务。点此到「无障碍」重新开启，锁屏后胶囊才不会消失。</string>
+    <string name="app_control_service_label">Persona 手机控制</string>
+    <string name="app_control_service_description">允许 Persona 读取当前屏幕，并通过你自己的 hub 执行你请求的点击、滑动和文字输入。支付、发送和删除操作总会先询问你。可随时在设置中关闭。</string>
 </resources>

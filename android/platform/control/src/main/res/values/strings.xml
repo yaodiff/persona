@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_route_title">Phone control</string>
+    <string name="control_title">Phone control</string>
+    <string name="control_intro">Let Persona see the current screen and act on it when you ask, through your own hub. Nothing is sent to anyone else.</string>
+    <string name="control_step_what_title">What it can do</string>
+    <string name="control_step_what_body">Read the screen text and layout, take screenshots, tap, swipe, scroll and type. Every action runs on this phone.</string>
+    <string name="control_step_privacy_title">Data stays with your hub</string>
+    <string name="control_step_privacy_body">Screen content and images travel only over the connection to your own Persona hub. They are not stored by this app.</string>
+    <string name="control_step_safety_title">Sensitive actions still ask</string>
+    <string name="control_step_safety_body">Payments, sending messages and deleting things always require your approval first. Persona cannot bypass the lock screen.</string>
+    <string name="control_step_enable_title">Turn on accessibility</string>
+    <string name="control_step_enable_body">After you allow, open the system Accessibility settings and enable “Persona phone control”. The service only works while enabled.</string>
+    <string name="control_allow_continue">Allow and open settings</string>
+    <string name="control_open_accessibility">Open Accessibility settings</string>
+    <string name="control_revoke">Turn off and revoke access</string>
+    <string name="control_revoke_confirm">This clears your in-app consent and stops all control calls. You can turn it on again later.</string>
+    <string name="control_status_header">Status</string>
+    <string name="control_consent_switch">Allow phone control</string>
+    <string name="control_consent_label">In-app consent</string>
+    <string name="control_service_label">System accessibility</string>
+    <string name="control_status_consent_on">Allowed by you</string>
+    <string name="control_status_consent_off">Not allowed</string>
+    <string name="control_status_service_on">Accessibility service on</string>
+    <string name="control_status_service_off">Accessibility service off</string>
+    <string name="control_status_connected">Service connected now</string>
+    <string name="control_status_disconnected">Service not connected</string>
+    <string name="control_status_generation">Generation %1$d</string>
+    <string name="control_test_header">Test</string>
+    <string name="control_test_look">View current screen</string>
+    <string name="control_test_running">Reading…</string>
+    <string name="control_test_nodes">Read %1$d nodes</string>
+    <string name="control_test_truncated">Tree truncated at the node limit</string>
+    <string name="control_test_failed">Could not read the screen: %1$s</string>
+    <string name="control_test_secure">The current window blocks screenshots; the text tree is still available.</string>
+    <string name="control_hub_required">The connected hub does not support phone control yet. Update your hub to use this feature.</string>
+    <string name="control_background_note">The existing Persona connection keeps this channel reachable in the background. No extra service or notification is added.</string>
+    <string name="control_last_look">Last screen read: %1$d ms, %2$d nodes</string>
+    <string name="control_last_error">Last error: %1$s</string>
+    <string name="control_diagnostic_header">Diagnostics</string>
+    <string name="control_refresh">Refresh status</string>
+</resources>

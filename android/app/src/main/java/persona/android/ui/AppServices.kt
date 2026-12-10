@@ -21,8 +21,11 @@ import persona.core.demo.fromAssets
 import persona.core.hub.*
 import persona.feature.agents.AgentsDependencies
 import persona.feature.agents.AgentsPreferences
+import persona.platform.control.ControlBridgeProvider
+import persona.platform.control.ControlRuntime
 import persona.platform.notify.HubService
 import persona.platform.phonetools.PhoneToolsRuntime
+import persona.core.hub.MultiplexingMessageHandler
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.File
@@ -155,7 +158,16 @@ class AppServices @Inject constructor(
                     PhoneToolsRuntime(app, data.scope, requireNotNull(data.credentials.deviceId), socket, it, data.coroutineScope,
                         simulator = android.os.Build.FINGERPRINT.contains("generic"), automation = automation)
                 }
-                socket.phoneMessageHandler = phoneTransport?.let { it::accept }
+                // Android phone control is an independent channel on the same socket; multiplex so
+                // tool_call and control_call never consume each other's messages.
+                val controlBridge = ControlBridgeProvider.get(app)
+                val control = data.credentials.deviceId?.let { deviceId ->
+                    ControlRuntime(app, data.coroutineScope, deviceId, socket, controlBridge,
+                        serverFeatures = socket.serverFeatures)
+                }
+                val messageMux = MultiplexingMessageHandler(
+                    listOfNotNull(phoneTransport?.let { it::accept }, control?.let { it::accept }))
+                socket.phoneMessageHandler = messageMux::invoke
                 val boundInteractions = object : InteractionCenter by interactions {
                     override suspend fun resolve(id: String, resolution: Resolution) { resolveOutcome(id, resolution) }
                     override suspend fun resolveOutcome(id: String, resolution: Resolution) =
@@ -200,6 +212,7 @@ class AppServices @Inject constructor(
                     moduleServices.values.forEach { it.close() }
                     knowledgeState.value = null
                     socket.phoneMessageHandler = null
+                    control?.close()
                     phone?.close()
                     phoneTransport?.close()
                     if (mutableSession.value?.identity == data.scope.path) mutableSession.value = null

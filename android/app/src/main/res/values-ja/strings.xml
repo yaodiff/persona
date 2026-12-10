@@ -112,4 +112,6 @@
     <string name="app_capsule_keeper_channel">フローティングカプセル</string>
     <string name="app_capsule_keeper_off_title">カプセルの常時表示がオフになりました</string>
     <string name="app_capsule_keeper_off_text">更新後にシステムが「Persona フローティングカプセル」をオフにしました。タップして「ユーザー補助」で再びオンにすると、ロック後もカプセルが表示されます。</string>
+    <string name="app_control_service_label">Persona スマホ操作</string>
+    <string name="app_control_service_description">Persona が現在の画面を読み取り、ご自身の Hub を通じて依頼したタップ・スワイプ・文字入力を実行できるようにします。支払い・送信・削除は必ず事前に確認します。設定からいつでもオフにできます。</string>
 </resources>

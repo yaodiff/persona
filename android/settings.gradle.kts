@@ -38,6 +38,7 @@ include(
 )
 include(":feature:terminal")
 include(":platform:phonetools")
+include(":platform:control")
 include(":platform:shortcuts")
 include(":core:moduleapi")
 include(":core:inbox")

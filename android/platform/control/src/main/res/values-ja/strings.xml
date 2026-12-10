@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_route_title">スマホ操作</string>
+    <string name="control_title">スマホ操作</string>
+    <string name="control_intro">Persona が現在の画面を確認し、あなたの依頼に応じて操作できるようにします。データはご自身の Hub 経由でのみやり取りされます。</string>
+    <string name="control_step_what_title">できること</string>
+    <string name="control_step_what_body">画面のテキストとレイアウトの読み取り、スクリーンショット、タップ、スワイプ、スクロール、文字入力。すべてこのスマホ上で実行されます。</string>
+    <string name="control_step_privacy_title">データはご自身の Hub へ</string>
+    <string name="control_step_privacy_body">画面内容と画像は、ご自身の Persona Hub との接続を通じてのみ送信されます。このアプリに保存されることはありません。</string>
+    <string name="control_step_safety_title">重要な操作は確認します</string>
+    <string name="control_step_safety_body">支払い、メッセージ送信、削除は必ず事前に承認が必要です。ロック画面は回避できません。</string>
+    <string name="control_step_enable_title">ユーザー補助を有効化</string>
+    <string name="control_step_enable_body">許可後、システムの「ユーザー補助」設定を開き、「Persona スマホ操作」を有効にしてください。サービスは有効時のみ動作します。</string>
+    <string name="control_allow_continue">許可して設定を開く</string>
+    <string name="control_open_accessibility">ユーザー補助設定を開く</string>
+    <string name="control_revoke">オフにしてアクセスを取り消す</string>
+    <string name="control_revoke_confirm">アプリ内の同意を消去し、すべての操作呼び出しを停止します。後で再度有効にできます。</string>
+    <string name="control_status_header">状態</string>
+    <string name="control_consent_switch">スマホ操作を許可</string>
+    <string name="control_consent_label">アプリ内の同意</string>
+    <string name="control_service_label">システムのユーザー補助</string>
+    <string name="control_status_consent_on">あなたが許可済み</string>
+    <string name="control_status_consent_off">未許可</string>
+    <string name="control_status_service_on">ユーザー補助サービスはオン</string>
+    <string name="control_status_service_off">ユーザー補助サービスはオフ</string>
+    <string name="control_status_connected">サービスは現在接続中</string>
+    <string name="control_status_disconnected">サービスは未接続</string>
+    <string name="control_status_generation">世代 %1$d</string>
+    <string name="control_test_header">テスト</string>
+    <string name="control_test_look">現在の画面を表示</string>
+    <string name="control_test_running">読み取り中…</string>
+    <string name="control_test_nodes">%1$d ノードを読み取りました</string>
+    <string name="control_test_truncated">ノード数の上限でツリーを切り詰めました</string>
+    <string name="control_test_failed">画面を読み取れませんでした: %1$s</string>
+    <string name="control_test_secure">現在のウィンドウはスクリーンショットを禁止しています。テキストツリーは利用できます。</string>
+    <string name="control_hub_required">接続中の Hub はスマホ操作に対応していません。Hub を更新してください。</string>
+    <string name="control_background_note">既存の Persona 接続がバックグラウンドでもこのチャネルを維持します。新しい常駐サービスや通知は追加しません。</string>
+    <string name="control_last_look">前回の読み取り: %1$d ms、%2$d ノード</string>
+    <string name="control_last_error">最後のエラー: %1$s</string>
+    <string name="control_diagnostic_header">診断</string>
+    <string name="control_refresh">状態を更新</string>
+</resources>

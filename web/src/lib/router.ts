@@ -74,6 +74,8 @@ export type Route =
   // where Feishu / Lark sends the owner back after allowing a bot's app to read as them (`?code=&state=`, the daily sync's
   // authorization, views/settings/LarkOAuthReturn.tsx); the page reads its query itself
   | { name: "lark-oauth" }
+  // the owner's live Android phone screen panel (Settings › Devices, views/mobile/AndroidControlPage.tsx)
+  | { name: "android-control" }
   // an address that is no page of the app (mistyped, or left from an older version): said so, with the way to Overview,
   // instead of Overview drawn under the wrong address (web usability audit item 42); `path` is the address as it came
   | { name: "not-found"; path: string };
@@ -157,6 +159,7 @@ export function parse(path: string, search = ""): Route {
   if (p[0] === "compare" && p[1] && !p[2]) return { name: "compare", id: p[1] };
   if (p[0] === "settings") return { name: "settings" };
   if (p[0] === "subscriptions") return { name: "subscriptions" };
+  if (p[0] === "android-control") return { name: "android-control" };
   // /plugin/<id>/<ui>: the same page under its name before #1845 (bookmarks)
   if ((p[0] === "extension" || p[0] === "plugin") && p[1] && p[2]) {
     // a reserved id a feature module draws is unknown while the module is off (core/module-host.ts)
@@ -289,6 +292,8 @@ export function routePath(r: Route): string {
       return "/subscriptions";
     case "lark-oauth":
       return "/lark-oauth";
+    case "android-control":
+      return "/android-control";
     case "not-found":
       return r.path;
     default:

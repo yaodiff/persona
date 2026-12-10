@@ -113,4 +113,6 @@
     <string name="app_capsule_keeper_channel">Floating capsule</string>
     <string name="app_capsule_keeper_off_title">Floating capsule was turned off</string>
     <string name="app_capsule_keeper_off_text">The system turned off “Persona floating capsule” after the update. Tap to turn it back on in Accessibility so the capsule stays after you lock the phone.</string>
+    <string name="app_control_service_label">Persona phone control</string>
+    <string name="app_control_service_description">Lets Persona read the current screen and perform the taps, swipes and text entry you request through your own hub. Payment, sending and deletion actions always ask you first. Turn this off at any time in Settings.</string>
 </resources>

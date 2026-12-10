@@ -164,6 +164,7 @@ dependencies {
     implementation(project(":feature:machines"))
     implementation(project(":feature:files"))
     implementation(project(":platform:phonetools"))
+    implementation(project(":platform:control"))
     implementation(project(":core:demo"))
     implementation(libs.room.runtime)
     implementation(project(":platform:notify"))

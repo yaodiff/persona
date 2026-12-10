@@ -196,6 +196,8 @@ const SHARED_INDEX: SearchGroup[] = [
   { tab: "devices", group: t("settings.device_tokens"), anchor: "devices" },
   { tab: "devices", group: t("settings.revoke"), anchor: "devices" },
   { tab: "devices", group: t("settings-connectdevice.add"), anchor: "devices" },
+  // the owner's live Android screen panel (/android-control)
+  { tab: "devices", group: t("android-control.entry_title"), hint: t("android-control.entry_hint"), anchor: "android-control-entry" },
 ];
 
 /** General › Optional features follows the registry, including modules switched off on this browser. */

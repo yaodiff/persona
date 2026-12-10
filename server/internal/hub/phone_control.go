@@ -185,11 +185,32 @@ func (h *Hub) controlResult(id string, raw json.RawMessage) {
 	}
 }
 
-// storeControlStatus caches the latest unsolicited control_status frame per device credential.
+// storeControlStatus caches the latest unsolicited control_status frame per device credential. The Android
+// app nests consent/generation under "control" and lock state under "device"; promote those to the flat view
+// the HTTP API and manager read.
 func (h *Hub) storeControlStatus(device string, raw json.RawMessage) {
+	var env struct {
+		Status json.RawMessage `json:"status"`
+	}
+	_ = json.Unmarshal(raw, &env)
+	body := raw
+	if len(env.Status) > 0 {
+		body = env.Status
+	}
 	var st proto.MobileControlStatus
-	if err := json.Unmarshal(raw, &st); err != nil {
+	if err := json.Unmarshal(body, &st); err != nil {
 		return
+	}
+	if st.Control != nil {
+		if !st.Consent {
+			st.Consent = st.Control.Consent
+		}
+		if st.Generation == 0 {
+			st.Generation = st.Control.Generation
+		}
+	}
+	if st.Screen == nil && st.Device != nil {
+		st.Screen = &proto.MobileDeviceState{Interactive: st.Device.Interactive, Locked: st.Device.Locked}
 	}
 	if st.UpdatedAtMS == 0 {
 		st.UpdatedAtMS = time.Now().UnixMilli()
