@@ -92,10 +92,11 @@ func (h *Hub) callPhoneControl(ctx context.Context, call proto.MobileControlCall
 	defer cancel()
 
 	frame := map[string]any{
-		"type":    "control_call",
-		"call_id": id,
-		"op":      call.Op,
-		"args":    call.Args,
+		"type":        "control_call",
+		"call_id":     id,
+		"op":          call.Op,
+		"args":        call.Args,
+		"deadline_ms": deadline.Milliseconds(), // relative budget, the app treats it as a duration
 	}
 	if len(call.Args) == 0 {
 		frame["args"] = map[string]any{}

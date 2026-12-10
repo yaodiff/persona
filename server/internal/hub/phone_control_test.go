@@ -63,6 +63,9 @@ func TestCallPhoneControlRoutesAndReturnsResult(t *testing.T) {
 	if frame["type"] != "control_call" || frame["op"] != "look" || frame["call_id"] == "" {
 		t.Fatalf("unexpected frame: %v", frame)
 	}
+	if dl, _ := frame["deadline_ms"].(float64); dl <= 0 {
+		t.Fatalf("control_call must carry a relative deadline_ms, got %v", frame["deadline_ms"])
+	}
 	callID := frame["call_id"].(string)
 	raw, _ := json.Marshal(map[string]any{
 		"type": "control_result", "call_id": callID, "ok": true,
