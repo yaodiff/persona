@@ -8,6 +8,8 @@
 -                    /api/v1/admin/extensions/
 -                    /api/v1/agents
 -                    /api/v1/agents/
+-                    /api/v1/android
+-                    /api/v1/android/
 -                    /api/v1/auth/browser-login/
 -                    /api/v1/auth/password/
 -                    /api/v1/avatars/
@@ -149,6 +151,7 @@ agents.read          GET /api/v1/agents/sessions/{id}/avatar
 agents.read          GET /api/v1/agents/sessions/{id}/messages
 -                    GET /api/v1/agents/triage
 -                    GET /api/v1/agents/work/stats
+-                    GET /api/v1/android/control
 -                    GET /api/v1/app/android/apk
 -                    GET /api/v1/app/android/latest
 assistant.ask        GET /api/v1/assistant
@@ -375,6 +378,7 @@ machines.read        GET /api/v1/machines/{mid}/stat
 -                    GET /api/v1/ops/{id}
 -                    GET /api/v1/personas
 -                    GET /api/v1/personas/{id}/{file...}
+-                    GET /api/v1/phone/control/status
 -                    GET /api/v1/phone/write-queue
 -                    GET /api/v1/pins
 notify               GET /api/v1/push/grading
@@ -711,6 +715,8 @@ agents.control       POST /api/v1/interactions/{id}/resolve
 -                    POST /api/v1/model-profiles/rollback
 -                    POST /api/v1/model-profiles/{id}/apply
 notify               POST /api/v1/notify
+-                    POST /api/v1/phone/control/snapshot
+-                    POST /api/v1/phone/control/stop
 -                    POST /api/v1/phone/runtime-cli
 -                    POST /api/v1/phone/write-queue/{id}/cancel
 push.grading         POST /api/v1/push/grading/preview
@@ -814,6 +820,7 @@ todos.write          POST /api/v1/todos/{id}/workspace-naming/preview
 -                    PUT /api/v1/agents/display-settings
 -                    PUT /api/v1/agents/prefs
 -                    PUT /api/v1/agents/triage
+-                    PUT /api/v1/android/consent
 -                    PUT /api/v1/assistant
 -                    PUT /api/v1/assistant/attention
 spaces               PUT /api/v1/assistant/conversations/{id}/categories

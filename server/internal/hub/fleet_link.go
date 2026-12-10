@@ -789,6 +789,21 @@ func (h *Hub) fleetAppCall(ctx context.Context, from string, p assistantwire.App
 		} else {
 			out = h.callPhoneWithWait(ctx, a.Name, a.Args, h.mcpWaitReporter(from, a.MachineID, callID))
 		}
+	case assistantwire.AppPhone + " " + assistantwire.PhoneControl:
+		var call proto.MobileControlCall
+		if len(p.Params) > 0 {
+			if err := json.Unmarshal(p.Params, &call); err != nil {
+				return nil, true, err
+			}
+		}
+		if call.CallID == "" {
+			call.CallID = callID
+		}
+		res, err := h.callPhoneControl(ctx, call)
+		if err != nil {
+			return nil, true, err
+		}
+		out = res
 	default:
 		return nil, false, nil
 	}

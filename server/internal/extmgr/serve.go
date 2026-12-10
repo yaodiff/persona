@@ -166,6 +166,8 @@ func (h *Manager) registerRoutes(api *http.ServeMux) {
 	api.HandleFunc("GET /api/v1/iphone", h.getIPhoneList)
 	api.HandleFunc("PUT /api/v1/iphone/consent", h.putIPhoneConsent)
 	api.HandleFunc("POST /api/v1/iphone/try", h.postIPhoneTry)
+	api.HandleFunc("PUT /api/v1/android/consent", h.putAndroidConsent)
+	api.HandleFunc("GET /api/v1/android/control", h.getAndroidControl)
 	if h.mail != nil {
 		api.Handle("/api/v1/mail/", h.mail.Handler())
 	} else {
@@ -722,6 +724,7 @@ func (h *Manager) AgentTools(ctx context.Context, assistant bool) (agents, assis
 		assistantOnly = append(assistantOnly, h.computerTools()...)
 		assistantOnly = append(assistantOnly, h.browserTools()...)
 		assistantOnly = append(assistantOnly, h.iphoneTools()...)
+		assistantOnly = append(assistantOnly, h.androidTools()...)
 		assistantOnly = append(assistantOnly, h.subscriptionTools()...)
 		if hp, _ := h.larkImageSource(); hp != nil && connector.StatusOf(ctx, h.connectors.Get(connector.Lark)).State == connector.StateOK {
 			assistantOnly = append(assistantOnly, mcpTool(larkImageTool))
@@ -758,6 +761,8 @@ func (h *Manager) CallTool(ctx context.Context, machine, session, name string, a
 		return h.callBrowserTool(ctx, session, name, args), true
 	case assistant && isIPhoneTool(name):
 		return h.callIPhoneTool(ctx, session, name, args), true
+	case assistant && isAndroidTool(name):
+		return h.callAndroidTool(ctx, session, name, args), true
 	case assistant && isSubscriptionTool(name):
 		return h.callSubscriptionTool(ctx, asker{machine, session}, name, args), true
 	}
@@ -798,7 +803,7 @@ func (h *Manager) ToolAccess(name string) (known, readOnly bool) {
 	case name == larkImageTool:
 		hp, _ := h.larkImageSource()
 		return hp != nil, hp != nil
-	case isComputerTool(name), isBrowserTool(name), isIPhoneTool(name):
+	case isComputerTool(name), isBrowserTool(name), isIPhoneTool(name), isAndroidTool(name):
 		return true, false
 	case isSubscriptionTool(name):
 		return true, name == "subscription_list" || name == "subscription_get" ||

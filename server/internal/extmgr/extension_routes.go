@@ -119,6 +119,7 @@ func (ps *extensions) detail(ctx context.Context, p *extension.Extension) Extens
 	l := ps.h.contextLang(ctx)
 	form := p.L10n.Schema(l, p.Schema)  // the form's text in the request's language (#897); p.Schema is shared
 	form = withoutIPhonePhones(p, form) // each iPhone's own consent, never set from a form (iphone.go)
+	form = withoutAndroidDevices(p, form) // each Android phone's own consent (android.go)
 	form = entryNetworkForm(form, m)
 	d := ExtensionDetail{ExtensionView: ps.view(ctx, p), Publisher: m.Publisher, Homepage: m.Homepage, Origin: p.Record.Origin,
 		PreviousVersion: p.Record.PreviousVersion, ReadOnly: p.ReadOnly(), Form: form, Permissions: extension.ExplainWith(l, m, ps.reg.Config(p)),
@@ -366,6 +367,12 @@ func (h *Manager) extensionRoutes(api *http.ServeMux) {
 			return
 		}
 		in.Config = kept
+		keptAndroid, err := h.keepAndroidDevices(p, in.Config)
+		if err != nil {
+			writeExtensionResponseError(w, r, http.StatusInternalServerError, "internal", err)
+			return
+		}
+		in.Config = keptAndroid
 		if isVolc(h.modules(), p) { // its meetings switch sets the assistant's choice and is not saved with it (volc_extension.go)
 			rest, changed, err := h.volcConfigWrite(r.Context(), p, in.Config)
 			if err != nil {

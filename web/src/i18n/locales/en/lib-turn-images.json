@@ -2,5 +2,6 @@
   "screenshot": "Screenshot",
   "browser_screenshot": "Web page screenshot",
   "image_from": "Image from {tool}",
-  "tool": "Tool"
+  "tool": "Tool",
+  "phone_screenshot": "Phone screenshot"
 }

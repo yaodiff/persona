@@ -50,6 +50,10 @@ describe("turnImages", () => {
   it("names where a picture came from by its tool", () => {
     expect(["Read", "view_image", "mcp__cua__computer_state", "browser_look", "mcp__x__thing", "Bash"].map(sourceOf)).toEqual(["read", "read", "screenshot", "browser", "mcp", "tool"]);
   });
+
+  it("classifies phone-control looks as phone screenshots before the generic look rule", () => {
+    expect(["android_look", "android_do", "iphone_look", "android_status"].map(sourceOf)).toEqual(["phone", "phone", "phone", "tool"]);
+  });
 });
 
 describe("folded runs", () => {

@@ -146,6 +146,10 @@ type Hub struct {
 	ttft       hubTTFTTracker
 	phoneTools map[string]db.PhoneToolRegistration
 	calls      map[string]chan proto.ToolResult
+	// controlCalls are pending internal phone.control calls keyed by the frame call id; controlStatus is the
+	// latest unsolicited control_status per device credential. Guarded by mu.
+	controlCalls  map[string]chan controlCallResult
+	controlStatus map[string]proto.MobileControlStatus
 	wokeAt     map[string]time.Time // device -> last silent push to wake it for a tool call
 	live       *liveActivities      // the lock screen / Dynamic Island activity (liveactivity.go)
 	// primaryPhone: the device the owner chose to take phone calls first (phone_primary.go); the zero value is
@@ -304,6 +308,7 @@ func runHub(ctx context.Context, b update.Build, cfg *Config, budget *shutdownBu
 		deployCtx: ctx,
 		shutdown:  budget, cfg: cfg, version: b.Version, build: b, logger: slotLogger(slot),
 		byID: map[string]*Machine{}, clients: map[*client]struct{}{}, calls: map[string]chan proto.ToolResult{},
+		controlCalls: map[string]chan controlCallResult{}, controlStatus: map[string]proto.MobileControlStatus{},
 		slot: slot,
 	}
 	defer func() { h.flushTraffic(time.Now(), true) }()

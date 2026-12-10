@@ -96,6 +96,7 @@ func (h *Hub) routes() http.Handler {
 	h.fleetRoutesRelayed(api) // resolve, history, seen: the manager's (fleet_link.go)
 	h.phoneWriteRoutes(api)
 	h.phonePrimaryRoutes(api)
+	h.phoneControlRoutes(api)
 	h.deviceRoutes(api)
 	h.pushRoutes(api)
 	h.webPushRoutes(api)
@@ -1776,6 +1777,9 @@ func (h *Hub) onClientMessage(ctx context.Context, c *client, data []byte) {
 		CallID        string          `json:"call_id"`
 		Content       []proto.Content `json:"content"`
 		IsError       bool            `json:"is_error"`
+		// control_result / control_status: the Android AccessibilityService control channel (phone_control.go).
+		ControlResult json.RawMessage `json:"result"`
+		ControlStatus json.RawMessage `json:"status"`
 		Epoch         string          `json:"epoch"`
 		AfterSeq      int             `json:"after_seq"`
 		// terminal_subscribe, terminal_input: the grid the app drives the terminal at (docs/integrations/terminal.md)
@@ -1977,6 +1981,17 @@ func (h *Hub) onClientMessage(ctx context.Context, c *client, data []byte) {
 			return
 		}
 		h.toolResult(msg.CallID, proto.ToolResult{Content: msg.Content, IsError: msg.IsError})
+	case "control_result":
+		if c.role != roleFull {
+			return
+		}
+		// The frame carries the call id at top level; success payload is "result", failure carries top-level "error".
+		h.controlResult(msg.CallID, data)
+	case "control_status":
+		if c.role != roleFull {
+			return
+		}
+		h.storeControlStatus(c.device, msg.ControlStatus)
 	}
 }
 

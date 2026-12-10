@@ -296,6 +296,9 @@ func (h *Manager) setExtensionSettings(id, title string, v json.RawMessage) (*se
 			if raw, err = h.keepIPhonePhones(p, raw); err != nil {
 				return "", err
 			}
+			if raw, err = h.keepAndroidDevices(p, raw); err != nil {
+				return "", err
+			}
 			if err := h.checkExtensionSettings(p, raw); err != nil {
 				return "", err
 			}

@@ -29,6 +29,7 @@ function sources(img: TurnImage, mid: string, sid: string, cwd?: string): { full
 const SOURCE: Record<TurnImage["source"], string> = {
   read: t("chat-turnimages.source_read"),
   screenshot: t("chat-turnimages.source_screenshot"),
+  phone: t("chat-turnimages.source_phone"),
   browser: t("chat-turnimages.source_browser"),
   mcp: t("chat-turnimages.source_mcp"),
   tool: t("chat-turnimages.source_tool"),

@@ -14,8 +14,8 @@ export interface TurnImage {
   path?: string;
   /** What it is, for its label: the file's name, or "Screenshot" / "Web screenshot" / the MCP server. */
   label: string;
-  /** What brought it: read | screenshot | browser | mcp | tool. */
-  source: "read" | "screenshot" | "browser" | "mcp" | "tool";
+  /** What brought it: read | screenshot | phone | browser | mcp | tool. */
+  source: "read" | "screenshot" | "phone" | "browser" | "mcp" | "tool";
   width?: number;
   height?: number;
 }
@@ -35,6 +35,9 @@ function inputPath(use: Item): string | undefined {
 export function sourceOf(tool: string): TurnImage["source"] {
   const t = tool.toLowerCase();
   if (t === "read" || t.endsWith("__read") || t === "view" || t === "view_image" || t.endsWith("read_file")) return "read"; // view_image: Codex
+  // Phone control looks (android_look, iphone_look, …) carry the phone's own screen: classify before the generic
+  // /look/ browser rule, which would otherwise label them "Web screenshot".
+  if (/^(android|iphone)_(look|do)(_|$)/.test(t)) return "phone";
   if (/browser|playwright|page_screenshot|look/.test(t)) return "browser";
   if (/screenshot|screen|computer|cua|capture|snap/.test(t)) return "screenshot";
   if (t.startsWith("mcp__")) return "mcp";
@@ -45,6 +48,7 @@ function labelOf(source: TurnImage["source"], tool: string, path: string | undef
   if (path) return path.split(/[\\/]/).pop() || path;
   const where = machine ? ` · ${machine}` : "";
   if (source === "screenshot") return t("lib-turn-images.screenshot") + where;
+  if (source === "phone") return t("lib-turn-images.phone_screenshot") + where;
   if (source === "browser") return t("lib-turn-images.browser_screenshot") + where;
   if (source === "mcp") return t("lib-turn-images.image_from", { tool: tool.split("__")[1] ?? "MCP" });
   return t("lib-turn-images.image_from", { tool: tool || t("lib-turn-images.tool") });

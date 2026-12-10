@@ -49,6 +49,10 @@ const (
 	AppPhone   = "phone"
 	PhoneTools = "phone.tools" // {} → {tools}
 	PhoneCall  = "phone.call"  // {name, args, call_id?, machine_id?} → proto.ToolResult
+	// PhoneControl is the internal, model-not-directly-exposed control RPC for the AccessibilityService
+	// path (Android). Params: proto.MobileControlCall; result: proto.MobileControlResult. It never
+	// falls back to phone.call and is only answered by a device that advertised android_control_v1.
+	PhoneControl = "phone.control" // proto.MobileControlCall → proto.MobileControlResult
 )
 
 // InteractionsOwnerAction has the manager's channels take the owner action they handed over with a channel's press or
