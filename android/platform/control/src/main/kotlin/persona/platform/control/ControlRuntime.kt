@@ -164,8 +164,9 @@ class ControlRuntime(
     }
 
     private suspend fun dispatch(call: persona.platform.control.protocol.ControlCall, reply: CallReply) {
-        // Fail closed: every capability call is rejected without consent or a connected service.
-        // The proactive control_status message still carries consent=false for onboarding.
+        // Fail closed: every capability call is rejected without consent or a connected service,
+        // including status (the proactive control_status frame still carries the real state for
+        // onboarding). The server turns the accessibility_off error into actionable guidance.
         val gate = bridge.readyError()
         if (gate != null) {
             sendGateError(reply, gate)
