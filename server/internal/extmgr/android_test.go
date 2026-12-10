@@ -50,7 +50,7 @@ func TestAndroidLookRendersNumberedTreeAndImage(t *testing.T) {
 		var call proto.MobileControlCall
 		_ = json.Unmarshal(params, &call)
 		return proto.MobileControlResult{
-			V: 1, OK: true, Status: "ok", DeviceID: "dev1",
+			V: 1, OK: true, Status: "ok", DeviceRef: "dev1",
 			Screen: &proto.MobileScreen{
 				App: proto.MobileApp{Package: "com.example", Label: "Example"},
 				Device: proto.MobileDeviceInfo{WidthPX: 1080, HeightPX: 2400},

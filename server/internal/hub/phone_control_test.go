@@ -75,7 +75,7 @@ func TestCallPhoneControlRoutesAndReturnsResult(t *testing.T) {
 	h.controlResult(callID, raw)
 	select {
 	case r := <-done:
-		if !r.OK || r.DeviceID != "dev_android_1" {
+		if !r.OK || r.DeviceRef != "dev_android_1" {
 			t.Fatalf("bad result: %+v", r)
 		}
 	case <-time.After(2 * time.Second):

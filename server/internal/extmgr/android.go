@@ -146,7 +146,7 @@ func (h *Manager) androidStatus(ctx context.Context, device string) proto.ToolRe
 }
 
 func androidStatusText(l i18n.Lang, res proto.MobileControlResult) string {
-	name := res.DeviceID
+	name := res.DeviceRef
 	if name == "" {
 		name = "Android phone"
 	}

@@ -796,8 +796,8 @@ func (h *Hub) fleetAppCall(ctx context.Context, from string, p assistantwire.App
 				return nil, true, err
 			}
 		}
-		if call.CallID == "" {
-			call.CallID = callID
+		if call.Correlation == "" {
+			call.Correlation = callID
 		}
 		res, err := h.callPhoneControl(ctx, call)
 		if err != nil {

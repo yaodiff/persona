@@ -14,10 +14,10 @@ import "encoding/json"
 type MobileControlCall struct {
 	// Device is the device credential id; empty lets the hub pick the owner's primary/only online Android control device.
 	Device string `json:"device,omitempty"`
-	// CallID is the manager's idempotency/correlation id (the hub mints its own frame id when empty).
-	CallID string `json:"call_id,omitempty"`
-	Op     string `json:"op"`
-	Args   json.RawMessage `json:"args,omitempty"`
+	// Correlation is the manager's idempotency/correlation id on the wire as call_id (the hub mints its own frame id when empty).
+	Correlation string `json:"call_id,omitempty"`
+	Op          string `json:"op"`
+	Args        json.RawMessage `json:"args,omitempty"`
 	// DeadlineMS bounds the device answer; the hub clamps it.
 	DeadlineMS int `json:"deadline_ms,omitempty"`
 }
@@ -27,9 +27,9 @@ type MobileControlCall struct {
 type MobileControlResult struct {
 	V       int                  `json:"v"`
 	OK      bool                 `json:"ok"`
-	// DeviceID is the credential id of the connection that answered; the hub fills it so the manager can check
-	// per-device consent without trusting the device's own claim.
-	DeviceID string              `json:"device_id,omitempty"`
+	// DeviceRef is the credential id of the connection that answered (wire device_id); the hub fills it so the
+	// manager can check per-device consent without trusting the device's own claim.
+	DeviceRef string             `json:"device_id,omitempty"`
 	Status  string               `json:"status,omitempty"`
 	Screen  *MobileScreen        `json:"screen,omitempty"`
 	Image   *MobileImage         `json:"image,omitempty"`

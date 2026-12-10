@@ -105,8 +105,8 @@ func (h *Hub) callPhoneControl(ctx context.Context, call proto.MobileControlCall
 
 	select {
 	case r := <-ch:
-		if r.result.DeviceID == "" {
-			r.result.DeviceID = c.device
+		if r.result.DeviceRef == "" {
+			r.result.DeviceRef = c.device
 		}
 		return r.result, nil
 	case <-ctx.Done():
