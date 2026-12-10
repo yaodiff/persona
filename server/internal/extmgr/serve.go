@@ -762,7 +762,7 @@ func (h *Manager) CallTool(ctx context.Context, machine, session, name string, a
 	case assistant && isIPhoneTool(name):
 		return h.callIPhoneTool(ctx, session, name, args), true
 	case assistant && isAndroidTool(name):
-		return h.callAndroidTool(ctx, session, name, args), true
+		return h.callAndroidTool(ctx, machine, session, name, args), true
 	case assistant && isSubscriptionTool(name):
 		return h.callSubscriptionTool(ctx, asker{machine, session}, name, args), true
 	}

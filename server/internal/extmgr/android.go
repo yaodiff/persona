@@ -104,7 +104,7 @@ func (h *Manager) androidTarget(device string) (string, error) {
 }
 
 // callAndroidTool is the CallTool dispatch for android_*.
-func (h *Manager) callAndroidTool(ctx context.Context, sessionID, name string, args json.RawMessage) proto.ToolResult {
+func (h *Manager) callAndroidTool(ctx context.Context, machine, sessionID, name string, args json.RawMessage) proto.ToolResult {
 	lang := h.userLang()
 	if !h.android().On {
 		return proto.TextResult(i18n.T(lang, "hub-android.err_off"), true)
@@ -129,7 +129,7 @@ func (h *Manager) callAndroidTool(ctx context.Context, sessionID, name string, a
 	case androidToolLook:
 		return h.androidLook(ctx, device, a.Screenshot)
 	case androidToolDo:
-		return h.androidDo(ctx, sessionID, device, a.Step, a.Screenshot)
+		return h.androidDo(ctx, machine, sessionID, device, a.Step, a.Screenshot)
 	}
 	return proto.TextResult("unknown android tool "+name, true)
 }
@@ -236,7 +236,7 @@ func androidErrorText(l i18n.Lang, e *proto.MobileControlError) proto.ToolResult
 
 // ---- do + approval orchestration (phase 2) ----
 
-func (h *Manager) androidDo(ctx context.Context, sessionID, device string, stepRaw json.RawMessage, screenshot *bool) proto.ToolResult {
+func (h *Manager) androidDo(ctx context.Context, machine, sessionID, device string, stepRaw json.RawMessage, screenshot *bool) proto.ToolResult {
 	l := h.userLang()
 	steps, err := mobilectl.ParseSteps(asStepArray(stepRaw))
 	if err != nil {
@@ -261,7 +261,7 @@ func (h *Manager) androidDo(ctx context.Context, sessionID, device string, stepR
 	confirmEvery := h.android().Confirm
 	if len(risks) > 0 || confirmEvery {
 		cardSummary, cardInput := androidCard(l, device, st, node, risks, fp)
-		by := h.assistantAsker(sessionID, "")
+		by := h.assistantAsker(sessionID, machine)
 		if ok, outcome := h.approveOutcome(ctx, by, androidToolDo, cardSummary, cardInput); !ok {
 			h.logf("[android] %s refused: %s", androidToolDo, outcome)
 			return notApproved(outcome)

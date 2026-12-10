@@ -61,7 +61,7 @@ func TestAndroidLookRendersNumberedTreeAndImage(t *testing.T) {
 			Image: &proto.MobileImage{Mime: "image/jpeg", Data: "AAAA", Width: 1080, Height: 2400},
 		}, nil
 	}
-	res := h.callAndroidTool(context.Background(), "s1", androidToolLook, json.RawMessage(mustJSON(map[string]any{})))
+	res := h.callAndroidTool(context.Background(), "mac1", "s1", androidToolLook, json.RawMessage(mustJSON(map[string]any{})))
 	if res.IsError {
 		t.Fatalf("look errored: %v", res.Content)
 	}
@@ -98,7 +98,7 @@ func TestAndroidDoPaymentRequiresCardAndRechecks(t *testing.T) {
 	}
 	step := `{"action":"tap","n":1}`
 	args := json.RawMessage(mustJSON(map[string]any{"step": json.RawMessage(step)}))
-	res := h.callAndroidTool(context.Background(), "s1", androidToolDo, args)
+	res := h.callAndroidTool(context.Background(), "mac1", "s1", androidToolDo, args)
 	if res.IsError {
 		t.Fatalf("approved do should succeed: %v", res.Content)
 	}
@@ -133,7 +133,7 @@ func TestAndroidDoDeclinedDoesNotSend(t *testing.T) {
 			Screen: &proto.MobileScreen{App: proto.MobileApp{Package: "com.shop"},
 				Nodes: []proto.MobileNode{{ID: 1, Role: "button", Label: "Pay now", Frame: proto.MobileFrame{X: 1, Y: 2, W: 3, H: 4}, Enabled: true}}}}, nil
 	}
-	res := h.callAndroidTool(context.Background(), "s1", androidToolDo, json.RawMessage(mustJSON(map[string]any{"step": json.RawMessage(`{"action":"tap","n":1}`)})))
+	res := h.callAndroidTool(context.Background(), "mac1", "s1", androidToolDo, json.RawMessage(mustJSON(map[string]any{"step": json.RawMessage(`{"action":"tap","n":1}`)})))
 	if !res.IsError {
 		t.Fatal("declined card should return an error result")
 	}
@@ -150,7 +150,7 @@ func TestAndroidOfflineFailsClosed(t *testing.T) {
 	th.app = func(method string, params json.RawMessage) (any, error) {
 		return proto.MobileControlResult{V: 1, OK: false, Error: &proto.MobileControlError{Code: proto.MobileErrOffline, Sent: proto.MobileNotSent}}, nil
 	}
-	res := h.callAndroidTool(context.Background(), "s1", androidToolStatus, nil)
+	res := h.callAndroidTool(context.Background(), "mac1", "s1", androidToolStatus, nil)
 	if !res.IsError || !strings.Contains(toolResultText(res), "not connected") {
 		t.Fatalf("expected offline guidance, got %+v", res.Content)
 	}
