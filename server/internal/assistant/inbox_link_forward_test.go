@@ -64,8 +64,9 @@ func TestLinkInboxTaskURLTriggersForwardAfterAdmission(t *testing.T) {
 	waitForCondition(t, 5*time.Second, "post-link forward to the agent", func() bool {
 		s.inbox.mu.Lock()
 		cur := s.inbox.items[it.ID]
+		terminal := cur != nil && cur.TodoForward != nil && isTerminalTodoForwardStatus(cur.TodoForward.Status)
 		s.inbox.mu.Unlock()
-		return cur != nil && cur.TodoForward != nil && isTerminalTodoForwardStatus(cur.TodoForward.Status)
+		return terminal
 	})
 	if got := len(sentToAgent(f)) - before; got < 1 {
 		t.Fatalf("link admission did not trigger a forward: sent=%d", got)
@@ -124,8 +125,9 @@ func TestSyncInboxTaskLinkTriggersForward(t *testing.T) {
 	waitForCondition(t, 5*time.Second, "manual link forward", func() bool {
 		s.inbox.mu.Lock()
 		cur := s.inbox.items[it.ID]
+		terminal := cur != nil && cur.TodoForward != nil && isTerminalTodoForwardStatus(cur.TodoForward.Status)
 		s.inbox.mu.Unlock()
-		return cur != nil && cur.TodoForward != nil && isTerminalTodoForwardStatus(cur.TodoForward.Status)
+		return terminal
 	})
 	if got := len(sentToAgent(f)) - before; got < 1 {
 		t.Fatalf("manual link did not trigger a forward: sent=%d", got)
