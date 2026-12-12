@@ -319,73 +319,52 @@ func (s *Service) todoAfterReadyState(ctx context.Context, candidate Todo) ([]pr
 	return prereqs, ready && err == nil
 }
 
-// checkTodoDeliveredRound is the supervisor-only #29998 advisory; ready() and dispatch never use it.
+// checkTodoDeliveredRound is the supervisor-only #29998 advisory; ready()/dispatch never use it.
 func (s *Service) checkTodoDeliveredRound(ctx context.Context, t Todo) ([]prompts.SupervisePrerequisite, string, error) {
-	if t.DoneAt != nil || t.Cancelled() || t.StartError != "" || t.isConcern() || isAskTodo(t.ID) || todoHasActiveAgent(t) {
-		return nil, "", nil
-	}
 	task, err := s.readinessPlan(ctx, t)
 	if err != nil {
 		return nil, "", err
 	}
 	ids := cleanIDs(slices.Concat(t.After, task.After))
-	if !s.hasUserCheck(ids) {
+	load := func(id string) (delivered.Node, bool) {
+		d, ok := s.todoNow(id)
+		if !ok {
+			return delivered.Node{}, false
+		}
+		n := delivered.Node{Title: d.Title, Facts: delivered.Facts{Done: d.DoneAt != nil, Cancelled: d.Cancelled(), StartError: d.StartError}}
+		if d.Supervision != nil {
+			n.Facts.UserCheck = d.Supervision.state(d) == reviewUserCheck
+			n.CheckAt = d.Supervision.UpdatedAt
+			if r := triageLatestReview(d.Supervision); r != nil && r.Verdict == reviewAccepted && r.UserCheck && !r.At.IsZero() {
+				n.CheckAt = r.At
+			}
+		}
+		return n, true
+	}
+	if !delivered.Prefilter(ids, load) {
 		return nil, "", nil
 	}
-	c := delivered.Candidate{Eligible: true, After: ids,
-		GateClosed: delivered.GateClosed(task.RequestGate, task.Queue != nil && task.Queue.Workspace != nil, t.RequireAcceptedAfter,
-			t.PartOf != "" && s.hasRequestGate(t.PartOf))}
+	c := delivered.Candidate{After: ids, Eligible: t.DoneAt == nil && !t.Cancelled() && t.StartError == "" && !t.isConcern() && !isAskTodo(t.ID) && !todoHasActiveAgent(t),
+		GateClosed: delivered.GateClosed(task.RequestGate, task.Queue != nil && task.Queue.Workspace != nil, t.RequireAcceptedAfter, t.PartOf != "" && s.hasRequestGate(t.PartOf))}
 	if t.ReopenedAt != nil {
 		c.ReopenedAt = *t.ReopenedAt
 	}
-	views, err := s.deliveredViews(ctx, ids)
-	if err != nil || views == nil {
+	ps, key, ok, err := delivered.Round(ctx, c, load, func(ctx context.Context, id string) (bool, error) {
+		d, ok := s.todoNow(id)
+		if !ok {
+			return false, nil
+		}
+		_, strict, err := s.prerequisiteSatisfied(ctx, d, false, true)
+		return strict, err
+	})
+	if err != nil || !ok {
 		return nil, "", err
-	}
-	ps, key, ok := delivered.Advisory(c, views)
-	if !ok {
-		return nil, "", nil
 	}
 	out := make([]prompts.SupervisePrerequisite, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, prompts.SupervisePrerequisite{ID: p.ID, Title: p.Title, Reason: delivered.ReasonUserCheck})
 	}
 	return out, key, nil
-}
-
-func (s *Service) hasUserCheck(ids []string) bool {
-	for _, id := range ids {
-		if d, ok := s.todoNow(id); ok && d.Supervision != nil && d.Supervision.state(d) == reviewUserCheck {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *Service) deliveredViews(ctx context.Context, ids []string) (map[string]delivered.View, error) {
-	vw := map[string]delivered.View{}
-	for _, id := range ids {
-		d, ok := s.todoNow(id)
-		if !ok {
-			return nil, nil
-		}
-		_, strict, err := s.prerequisiteSatisfied(ctx, d, false, true)
-		if err != nil {
-			return nil, err
-		}
-		v := delivered.View{ID: d.ID, Title: d.Title, StrictSatisfied: strict,
-			Facts: delivered.Facts{Done: d.DoneAt != nil, Cancelled: d.Cancelled(), StartError: d.StartError}}
-		if d.Supervision != nil {
-			v.UserCheck = d.Supervision.state(d) == reviewUserCheck
-			at := d.Supervision.UpdatedAt
-			if r := triageLatestReview(d.Supervision); r != nil && r.Verdict == reviewAccepted && r.UserCheck && !r.At.IsZero() {
-				at = r.At
-			}
-			v.CheckAt = at
-		}
-		vw[id] = v
-	}
-	return vw, nil
 }
 
 // clearSentTodoReady removes in-memory sent markers for sigTodoReady signals that were dropped before delivery, so a
@@ -439,35 +418,27 @@ func (s *Service) resetTodoReadyWake(ctx context.Context, todoID string) {
 	s.clearTodoReadyDedup(ctx, todoID)
 }
 
-// todoReadyKey is the canonical idempotency key for candidate's current after prerequisite set and reopen generation.
-// It is independent of prerequisite order and of whether a prerequisite was satisfied first via PR merge and later
-// marked done. Truncating ReopenedAt to microsecond precision keeps keys stable across Postgres round-trips.
+// todoReadyKey delegates the canonical order-independent readiness key to the
+// delivered component (shared with the advisory key namespace).
 func todoReadyKey(candidate Todo) string {
-	ids := cleanIDs(candidate.After)
-	sort.Strings(ids)
-	key := "after:" + strings.Join(ids, ",")
-	if candidate.ReopenedAt != nil && !candidate.ReopenedAt.IsZero() {
-		key += "@reopen:" + candidate.ReopenedAt.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
+	var reopened time.Time
+	if candidate.ReopenedAt != nil {
+		reopened = *candidate.ReopenedAt
 	}
-	return key
+	return delivered.StrictKey(candidate.After, reopened)
 }
 
 // A new prerequisite completion or reopen starts a new readiness round.
 func (s *Service) todoReadyRound(candidate Todo, blockerRound string) string {
-	key := todoReadyKey(candidate)
-	ids := cleanIDs(candidate.After)
-	slices.Sort(ids)
+	depReopened := map[string]time.Time{}
 	s.todos.mu.RLock()
-	for _, id := range ids {
+	for _, id := range cleanIDs(candidate.After) {
 		if dep := s.todos.todos[id]; dep != nil && dep.ReopenedAt != nil {
-			key += "@" + id + ":" + dep.ReopenedAt.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
+			depReopened[id] = *dep.ReopenedAt
 		}
 	}
 	s.todos.mu.RUnlock()
-	if blockerRound != "" {
-		key += "@blocker:" + blockerRound
-	}
-	return key
+	return delivered.RoundKey(todoReadyKey(candidate), depReopened, blockerRound)
 }
 
 // todoReadySupervisor resolves the owning supervisor conversation (Leader or Main chat) for an unstarted dependent
