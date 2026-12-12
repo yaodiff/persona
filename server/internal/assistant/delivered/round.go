@@ -51,4 +51,6 @@ func Prefilter(ids []string, load Load) bool {
 }
 
 // ReviewRoundAt chooses the accepting user_check review time or ledger update.
-func ReviewRoundAt(acceptAt, updatedAt time.Time) time.Time { return UserCheckRoundAt(acceptAt, updatedAt) }
+func ReviewRoundAt(acceptAt, updatedAt time.Time) time.Time {
+	return UserCheckRoundAt(acceptAt, updatedAt)
+}
