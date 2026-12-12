@@ -2,7 +2,6 @@
 // visible and auto-refresh is on, plain-language device status, one manual refresh and a low-key emergency stop. It is a
 // read-only surface here: taps and typing stay with the Agent tools and their approvals (docs/extensions/iphone-control.md
 // family). All words come from the android-control catalog; the error code mapping lives in androidControlText.ts.
-import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { Button, cx, IconButton, Spinner, Switch } from "../../ui/atoms";
 import { Icon } from "../../ui/icons";
@@ -61,11 +60,6 @@ function ErrorBlock({ code, onRetry }: { code: Parameters<typeof androidControlE
 
 function ScreenStage({ api }: { api: ReturnType<typeof useAndroidControlPanel> }) {
   const blocked = blockingError(api);
-  const [imgLoaded, setImgLoaded] = useState(false);
-  useEffect(() => {
-    setImgLoaded(false);
-  }, [api.frame?.url]);
-
   if (api.initialLoading && !api.frame) {
     return (
       <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 rounded-card bg-surface shadow-card">
@@ -85,20 +79,12 @@ function ScreenStage({ api }: { api: ReturnType<typeof useAndroidControlPanel> }
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-card shadow-card" style={checker}>
         {api.frame?.url ? (
-          <>
-            {!imgLoaded && api.snapshotLoading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-surface/40">
-                <Spinner />
-              </div>
-            )}
-            <img
-              src={api.frame.url}
-              alt={t("android-control.title")}
-              onLoad={() => setImgLoaded(true)}
-              className={cx("max-h-full max-w-full object-contain", imgLoaded ? "opacity-100" : "opacity-0")}
-              style={{ maxHeight: "min(70vh, 760px)" }}
-            />
-          </>
+          <img
+            src={api.frame.url}
+            alt={t("android-control.title")}
+            className="max-h-full max-w-full object-contain"
+            style={{ maxHeight: "min(70vh, 760px)" }}
+          />
         ) : null}
         {api.snapshotLoading && api.frame ? (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-2.5 py-1 text-submeta text-ink-2 shadow-hairline">

@@ -90,11 +90,12 @@ describe("AndroidControlPanel", () => {
     expect(host.querySelector('[role="alert"]')).toBeTruthy();
   });
 
-  it("renders the frame, its resolution and healthy status rows", async () => {
+  it("renders the frame without waiting for an image load event", async () => {
     act(() => root.render(<AndroidControlPanel />));
     await flush();
     const img = host.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("data:image/jpeg;base64,QUJD");
+    expect(img.classList.contains("opacity-0")).toBe(false);
     expect(host.textContent).toContain(t("android-control.frame_resolution", { width: 1080, height: 2400 }));
     expect(host.textContent).toContain(t("android-control.value_online"));
     expect(host.textContent).toContain("2.0.0");
