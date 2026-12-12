@@ -11,6 +11,7 @@ import (
 	"time"
 	"weak"
 
+	"github.com/nwverse/persona/server/internal/assistant/delivered"
 	"github.com/nwverse/persona/server/internal/assistant/task/gates"
 	"github.com/nwverse/persona/server/internal/assistant/todo/topology"
 	"github.com/nwverse/persona/server/internal/db"
@@ -378,80 +379,46 @@ func (s *Service) observeBlocker(ctx context.Context, edge db.TodoBlockerRow, at
 	return st.Observe(ctx, edge, at, basis)
 }
 
-// collectUpstreamPRURLs gathers deduplicated upstream PR URLs observed on prerequisite to-dos and resolved
-// external_pr blockers so sigTodoReady wakeups immediately expose upstream deliverable links.
+// collectUpstreamPRURLs delegates the deduplicated upstream-PR aggregation to
+// the delivered component; the Service supplies store/normalization ports.
 func (s *Service) collectUpstreamPRURLs(ctx context.Context, todoID string, extraPRs []string) []string {
-	seen := make(map[string]struct{})
-	var out []string
-	addURL := func(raw string) {
-		u := strings.TrimRight(strings.TrimSpace(raw), "/")
-		if u == "" {
-			return
-		}
-		key := strings.ToLower(gates.NormalizePRRef(u))
-		if key == "" {
-			return
-		}
-		if _, dup := seen[key]; dup {
-			return
-		}
-		seen[key] = struct{}{}
-		out = append(out, u)
-	}
-	seenDep := make(map[string]struct{})
-	addDep := func(depID string) {
-		depID = strings.TrimSpace(depID)
-		if depID == "" {
-			return
-		}
-		if _, dup := seenDep[depID]; dup {
-			return
-		}
-		seenDep[depID] = struct{}{}
-		dep, ok := s.todoNow(depID)
-		if !ok {
-			return
-		}
-		excluded, err := s.stagePRExclusions(ctx, depID)
-		if err != nil {
-			return
-		}
-		addDelivery := func(raw string) {
-			if !excluded[normalizePRKey(raw)] {
-				addURL(raw)
+	return delivered.CollectUpstream(ctx, todoID, extraPRs, delivered.UpstreamPorts{
+		DedupKey:     func(u string) string { return strings.ToLower(gates.NormalizePRRef(u)) },
+		ExclusionKey: normalizePRKey,
+		Todo: func(id string) (delivered.UpstreamTodo, bool) {
+			d, ok := s.todoNow(id)
+			if !ok {
+				return delivered.UpstreamTodo{}, false
 			}
-		}
-		if dep.PRStatus != nil {
-			addDelivery(dep.PRStatus.URL)
-		}
-		addDelivery(dep.PRURL)
-		for _, u := range dep.PRs {
-			addDelivery(u)
-		}
-		for _, other := range dep.OtherPRs {
-			addDelivery(other.URL)
-		}
-	}
-
-	for _, u := range extraPRs {
-		addURL(u)
-	}
-	if st := s.todoBlockerDB(); st != nil {
-		if rows, err := st.ListTodoBlockersByTodo(ctx, todoID); err == nil {
+			u := delivered.UpstreamTodo{PRURL: d.PRURL, PRs: d.PRs}
+			if d.PRStatus != nil {
+				u.PRStatusURL = d.PRStatus.URL
+			}
+			for _, o := range d.OtherPRs {
+				u.OtherPRURLs = append(u.OtherPRURLs, o.URL)
+			}
+			return u, true
+		},
+		Exclusions: s.stagePRExclusions,
+		Blockers: func(ctx context.Context, id string) ([]delivered.UpstreamBlocker, error) {
+			st := s.todoBlockerDB()
+			if st == nil {
+				return nil, nil
+			}
+			rows, err := st.ListTodoBlockersByTodo(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			out := make([]delivered.UpstreamBlocker, 0, len(rows))
 			for _, r := range rows {
 				if r.State != db.TodoBlockerStateSatisfied {
 					continue
 				}
-				switch r.Kind {
-				case topology.PRMerged:
-					addURL(r.TargetRef)
-				case topology.TodoDone:
-					addDep(r.TargetRef)
-				}
+				out = append(out, delivered.UpstreamBlocker{Kind: r.Kind, TargetRef: r.TargetRef, PrereqID: r.TargetRef})
 			}
-		}
-	}
-	return out
+			return out, nil
+		},
+	})
 }
 
 func (s *Service) emitTodoBlockerWake(ctx context.Context, wake todoBlockerWake) {

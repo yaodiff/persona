@@ -20,6 +20,14 @@ func StrictKey(ids []string, candidateReopened time.Time) string {
 	return key
 }
 
+// StrictKeyPtr is StrictKey for the root's *time.Time reopen marker.
+func StrictKeyPtr(ids []string, reopened *time.Time) string {
+	if reopened == nil {
+		return StrictKey(ids, time.Time{})
+	}
+	return StrictKey(ids, *reopened)
+}
+
 // RoundKey appends per-prerequisite reopen generations and the blocker round to
 // the strict key. depReopened maps prerequisite id to its reopen instant.
 func RoundKey(base string, depReopened map[string]time.Time, blockerRound string) string {

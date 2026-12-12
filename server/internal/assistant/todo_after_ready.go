@@ -418,14 +418,8 @@ func (s *Service) resetTodoReadyWake(ctx context.Context, todoID string) {
 	s.clearTodoReadyDedup(ctx, todoID)
 }
 
-// todoReadyKey delegates the canonical order-independent readiness key to the
-// delivered component (shared with the advisory key namespace).
 func todoReadyKey(candidate Todo) string {
-	var reopened time.Time
-	if candidate.ReopenedAt != nil {
-		reopened = *candidate.ReopenedAt
-	}
-	return delivered.StrictKey(candidate.After, reopened)
+	return delivered.StrictKeyPtr(candidate.After, candidate.ReopenedAt)
 }
 
 // A new prerequisite completion or reopen starts a new readiness round.
