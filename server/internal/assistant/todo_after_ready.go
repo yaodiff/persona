@@ -319,104 +319,73 @@ func (s *Service) todoAfterReadyState(ctx context.Context, candidate Todo) ([]pr
 	return prereqs, ready && err == nil
 }
 
-// checkTodoDeliveredRound is the non-strict companion of checkTodoAfterReadyRound (#29998). It reports a dependent
-// whose every ORDINARY after prerequisite is either finally closed (DoneAt) or supervisor-accepted and waiting for
-// the owner's Pass (user_check), with at least one of the latter. The result is an advisory only: it must not be used
-// by dispatch or automatic candidate selection, which keep using ready()/the blocker SQL on terminal closure.
-//
-// Acceptance-gated edges (request gate, RequireAcceptedAfter, gated part_of) are deliberately excluded: they keep
-// requiring a real owner Pass. A prerequisite that is merely open work, cancelled or failed blocks the advisory.
-// Merged-PR-but-not-closed prerequisites stay on the strict PR-merge wake path and are conservatively not counted
-// here, so this round needs no repository/forge reads and stays cheap on every sweep.
-func (s *Service) checkTodoDeliveredRound(ctx context.Context, candidate Todo) ([]prompts.SupervisePrerequisite, string, error) {
-	if candidate.DoneAt != nil || candidate.Cancelled() || candidate.StartError != "" ||
-		candidate.isConcern() || isAskTodo(candidate.ID) {
+// checkTodoDeliveredRound is the supervisor-only #29998 advisory; ready() and dispatch never use it.
+func (s *Service) checkTodoDeliveredRound(ctx context.Context, t Todo) ([]prompts.SupervisePrerequisite, string, error) {
+	if t.DoneAt != nil || t.Cancelled() || t.StartError != "" || t.isConcern() || isAskTodo(t.ID) || todoHasActiveAgent(t) {
 		return nil, "", nil
 	}
-	if todoHasActiveAgent(candidate) {
-		return nil, "", nil
-	}
-	task, err := s.readinessPlan(ctx, candidate)
+	task, err := s.readinessPlan(ctx, t)
 	if err != nil {
 		return nil, "", err
 	}
-	if task.Queue != nil && (task.RequestGate != "" || task.Queue.Workspace != nil) {
+	ids := cleanIDs(slices.Concat(t.After, task.After))
+	if !s.hasUserCheck(ids) {
 		return nil, "", nil
 	}
-	if task.RequestGate != "" || candidate.RequireAcceptedAfter {
-		return nil, "", nil
+	c := delivered.Candidate{Eligible: true, After: ids,
+		GateClosed: delivered.GateClosed(task.RequestGate, task.Queue != nil && task.Queue.Workspace != nil, t.RequireAcceptedAfter,
+			t.PartOf != "" && s.hasRequestGate(t.PartOf))}
+	if t.ReopenedAt != nil {
+		c.ReopenedAt = *t.ReopenedAt
 	}
-	if candidate.PartOf != "" && s.hasRequestGate(candidate.PartOf) {
-		return nil, "", nil
+	views, err := s.deliveredViews(ctx, ids)
+	if err != nil || views == nil {
+		return nil, "", err
 	}
-	ids := cleanIDs(slices.Concat(candidate.After, task.After))
-	if len(ids) == 0 {
-		return nil, "", nil
-	}
-	// Cheap in-memory prefilter: a delivered advisory needs at least one prerequisite currently in user_check. Most
-	// open dependents do not, so the periodic sweep skips the per-prerequisite repository reads below for them.
-	hasUserCheck := false
-	for _, id := range ids {
-		if dep, ok := s.todoNow(id); ok && dep.Supervision != nil && dep.Supervision.state(dep) == reviewUserCheck {
-			hasUserCheck = true
-			break
-		}
-	}
-	if !hasUserCheck {
-		return nil, "", nil
-	}
-	edges := make([]delivered.Edge, 0, len(ids))
-	for _, id := range ids {
-		dep, ok := s.todoNow(id)
-		if !ok {
-			return nil, "", nil
-		}
-		// Edges the strict rule already satisfies (DoneAt or a merged delivery PR) are resolved and must not be
-		// listed as delivered: otherwise a user_check prerequisite with a merged PR would emit both levels in the
-		// same round. They still enter the key's id set so the round names the whole edge set. This reads only
-		// local bindings/observations (no network).
-		if _, strictOK, err := s.prerequisiteSatisfied(ctx, dep, false, true); err != nil {
-			return nil, "", err
-		} else if strictOK {
-			edges = append(edges, delivered.Edge{ID: dep.ID, Title: dep.Title, Facts: delivered.Facts{Done: true}})
-			continue
-		}
-		userCheck := dep.Supervision != nil && dep.Supervision.state(dep) == reviewUserCheck
-		edges = append(edges, delivered.Edge{
-			ID:      dep.ID,
-			Title:   dep.Title,
-			Facts:   delivered.Facts{Done: dep.DoneAt != nil, Cancelled: dep.Cancelled(), StartError: dep.StartError, UserCheck: userCheck},
-			CheckAt: todoUserCheckRoundAt(dep),
-		})
-	}
-	prereqs, key, ok := delivered.Advisory(edges, timeOrZero(candidate.ReopenedAt))
+	ps, key, ok := delivered.Advisory(c, views)
 	if !ok {
 		return nil, "", nil
 	}
-	out := make([]prompts.SupervisePrerequisite, 0, len(prereqs))
-	for _, p := range prereqs {
+	out := make([]prompts.SupervisePrerequisite, 0, len(ps))
+	for _, p := range ps {
 		out = append(out, prompts.SupervisePrerequisite{ID: p.ID, Title: p.Title, Reason: delivered.ReasonUserCheck})
 	}
 	return out, key, nil
 }
 
-// todoUserCheckRoundAt names the owner-verification round a user_check prerequisite is in: the acceptance review
-// that opened it when available, else the supervision ledger's last update.
-func todoUserCheckRoundAt(t Todo) time.Time {
-	if t.Supervision == nil {
-		return time.Time{}
+func (s *Service) hasUserCheck(ids []string) bool {
+	for _, id := range ids {
+		if d, ok := s.todoNow(id); ok && d.Supervision != nil && d.Supervision.state(d) == reviewUserCheck {
+			return true
+		}
 	}
-	if r := triageLatestReview(t.Supervision); r != nil && r.Verdict == reviewAccepted && r.UserCheck && !r.At.IsZero() {
-		return r.At
-	}
-	return t.Supervision.UpdatedAt
+	return false
 }
 
-func timeOrZero(t *time.Time) time.Time {
-	if t == nil {
-		return time.Time{}
+func (s *Service) deliveredViews(ctx context.Context, ids []string) (map[string]delivered.View, error) {
+	vw := map[string]delivered.View{}
+	for _, id := range ids {
+		d, ok := s.todoNow(id)
+		if !ok {
+			return nil, nil
+		}
+		_, strict, err := s.prerequisiteSatisfied(ctx, d, false, true)
+		if err != nil {
+			return nil, err
+		}
+		v := delivered.View{ID: d.ID, Title: d.Title, StrictSatisfied: strict,
+			Facts: delivered.Facts{Done: d.DoneAt != nil, Cancelled: d.Cancelled(), StartError: d.StartError}}
+		if d.Supervision != nil {
+			v.UserCheck = d.Supervision.state(d) == reviewUserCheck
+			at := d.Supervision.UpdatedAt
+			if r := triageLatestReview(d.Supervision); r != nil && r.Verdict == reviewAccepted && r.UserCheck && !r.At.IsZero() {
+				at = r.At
+			}
+			v.CheckAt = at
+		}
+		vw[id] = v
 	}
-	return *t
+	return vw, nil
 }
 
 // clearSentTodoReady removes in-memory sent markers for sigTodoReady signals that were dropped before delivery, so a
@@ -770,14 +739,11 @@ func (s *Service) evaluateTodoAfterDependents(ctx context.Context, prereqID stri
 	if prereqID == "" {
 		return
 	}
-	if s.todoBlockerDB() != nil {
+	blocker := s.todoBlockerDB()
+	if blocker != nil {
 		if _, err := s.ReconcileTodoBlockers(ctx, prereqID); err != nil {
 			s.logf("todo %s: observe upstream completion: %v", prereqID, err)
 		}
-		// The durable blocker path owns strict wakes. The delivered advisory (#29998) is a separate, non-persisted
-		// observation: a user_check transition never resolves a blocker row, so reconcile cannot reach these edges.
-		s.evaluateTodoDeliveredDependents(ctx, prereqID)
-		return
 	}
 	s.todos.mu.RLock()
 	var prereq Todo
@@ -797,35 +763,31 @@ func (s *Service) evaluateTodoAfterDependents(ctx context.Context, prereqID stri
 	}
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 	for _, c := range candidates {
-		s.maybeEmitTodoReady(ctx, c)
-		if hasPrereq && needsUserWakeEligible(c) {
-			s.todos.mu.RLock()
-			requireAccepted := c.PartOf != "" && s.hasRequestGateLocked(c.PartOf)
-			s.todos.mu.RUnlock()
-			if p, ok, err := s.prerequisiteSatisfied(ctx, prereq, requireAccepted, true); err == nil && ok {
-				summary := "Prerequisite " + p.Title + " (" + p.ID + ") is now " + p.Reason
-				if len(p.MergedPRs) > 0 {
-					summary += " (" + strings.Join(p.MergedPRs, ", ") + ")"
-				}
-				s.emitNeedsUserExternalInfo(ctx, c, "prerequisite "+p.ID, summary, "prereq:"+p.ID+":"+p.Reason)
+		s.maybeEmitTodoReady(ctx, c) // strict round first, then the #29998 delivered advisory
+		if blocker != nil || !hasPrereq || !needsUserWakeEligible(c) {
+			continue
+		}
+		s.todos.mu.RLock()
+		requireAccepted := c.PartOf != "" && s.hasRequestGateLocked(c.PartOf)
+		s.todos.mu.RUnlock()
+		if p, ok, err := s.prerequisiteSatisfied(ctx, prereq, requireAccepted, true); err == nil && ok {
+			summary := "Prerequisite " + p.Title + " (" + p.ID + ") is now " + p.Reason
+			if len(p.MergedPRs) > 0 {
+				summary += " (" + strings.Join(p.MergedPRs, ", ") + ")"
 			}
+			s.emitNeedsUserExternalInfo(ctx, c, "prerequisite "+p.ID, summary, "prereq:"+p.ID+":"+p.Reason)
 		}
 	}
 }
 
 // sweepTodoAfterReady reconciles open dependent to-dos on startup / supervision sweeps so wakes lost before delivery
-// are recovered while already-delivered wakes stay suppressed by their persisted markers.
+// are recovered while already-delivered wakes stay suppressed by their persisted markers. The shared round covers
+// both strict satisfaction and the #29998 delivered advisory, including blocker-store deployments.
 func (s *Service) sweepTodoAfterReady(ctx context.Context) {
 	if s.ensureTodosLoaded(ctx) != nil {
 		return
 	}
 	s.pruneTodoReadyWakes(ctx)
-	if s.todoBlockerDB() != nil {
-		// Strict blocker wakes are reconciled separately; the delivered advisory (#29998) is not a blocker-row
-		// transition, so recover its lost wakes here too. Markers make this idempotent.
-		s.sweepTodoDelivered(ctx)
-		return
-	}
 	s.todos.mu.RLock()
 	var candidates []Todo
 	for _, t := range s.todos.todos {
@@ -837,43 +799,6 @@ func (s *Service) sweepTodoAfterReady(ctx context.Context) {
 	if len(candidates) == 0 {
 		return
 	}
-	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
-	for _, c := range candidates {
-		s.maybeEmitTodoReady(ctx, c)
-	}
-}
-
-// evaluateTodoDeliveredDependents wakes open dependents naming prereqID through the shared todo-ready path, whose
-// strict-then-delivered round never resolves blocker rows or feeds dispatch.
-func (s *Service) evaluateTodoDeliveredDependents(ctx context.Context, prereqID string) {
-	s.todos.mu.RLock()
-	var candidates []Todo
-	for _, t := range s.todos.todos {
-		if t.DoneAt == nil && slices.Contains(t.After, prereqID) {
-			candidates = append(candidates, copyTodoLocked(t))
-		}
-	}
-	s.todos.mu.RUnlock()
-	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
-	for _, c := range candidates {
-		s.maybeEmitTodoReady(ctx, c)
-	}
-}
-
-// sweepTodoDelivered recovers lost delivered advisories on sweeps that run the persistent blocker store (whose strict
-// sweep returns early). The shared marker keeps it idempotent.
-func (s *Service) sweepTodoDelivered(ctx context.Context) {
-	if s.ensureTodosLoaded(ctx) != nil {
-		return
-	}
-	s.todos.mu.RLock()
-	var candidates []Todo
-	for _, t := range s.todos.todos {
-		if t.DoneAt == nil && len(t.After) > 0 {
-			candidates = append(candidates, copyTodoLocked(t))
-		}
-	}
-	s.todos.mu.RUnlock()
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 	for _, c := range candidates {
 		s.maybeEmitTodoReady(ctx, c)
