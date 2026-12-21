@@ -3,6 +3,8 @@ package memorydream
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -113,7 +115,7 @@ func TestLeaderSpaceGateFailClosed(t *testing.T) {
 // component must still ask ConversationRowSpace and reject known=false.
 func TestLeaderSpaceEligibleRequiresAuthoritativeKnownSpace(t *testing.T) {
 	base := platformtest.NewBase(t)
-	h := &fakeHost{FakeBase: base, rowSpace: "", rowSpaceKnown: false}
+	h := &fakeHost{FakeBase: base, rowSpace: "", rowSpaceKnown: false, notedSpaces: map[string]string{}}
 	comp := New(h)
 	row := proto.Session{SessionID: "logical-unresolved"}
 	if comp.leaderSpaceEligible(t.Context(), row, true) {
@@ -122,12 +124,39 @@ func TestLeaderSpaceEligibleRequiresAuthoritativeKnownSpace(t *testing.T) {
 
 	h.rowSpace, h.rowSpaceKnown = "", true
 	if !comp.leaderSpaceEligible(t.Context(), proto.Session{SessionID: "regular"}, true) {
-		t.Fatal("authoritatively known empty space must be admitted")
+		t.Fatal("authoritatively known empty space with no note must be admitted")
 	}
 
 	h.rowSpace, h.rowSpaceKnown = "health", true
 	if comp.leaderSpaceEligible(t.Context(), proto.Session{SessionID: "health-row", Space: "health"}, true) {
 		t.Fatal("health space must be rejected")
+	}
+}
+
+// TestLeaderSpaceEligibleRejectsNotedSpace pins the third-round P1: a physical row that ConversationRowSpace reports as
+// regular can still carry a persisted noted space assignment (possibly recorded on another computer); the leader gate
+// must read the noted-space book and fail closed on a nonempty note or a read error.
+func TestLeaderSpaceEligibleRejectsNotedSpace(t *testing.T) {
+	base := platformtest.NewBase(t)
+	h := &fakeHost{
+		FakeBase:      base,
+		rowSpace:      "",
+		rowSpaceKnown: true,
+		notedSpaces:   map[string]string{"noted-space-leader": "project-x"},
+	}
+	comp := New(h)
+	if comp.leaderSpaceEligible(t.Context(), proto.Session{SessionID: "noted-space-leader"}, true) {
+		t.Fatal("a leader with a persisted noted space must be rejected")
+	}
+
+	h.notedSpaces = map[string]string{}
+	if !comp.leaderSpaceEligible(t.Context(), proto.Session{SessionID: "regular"}, true) {
+		t.Fatal("an unnoted regular leader must be admitted")
+	}
+
+	h.notedErr = errors.New("noted space store down")
+	if comp.leaderSpaceEligible(t.Context(), proto.Session{SessionID: "regular"}, true) {
+		t.Fatal("noted-space read error must fail closed")
 	}
 }
 
@@ -142,12 +171,51 @@ func TestPickLeaderPassesDoesNotLetSkippedSeatsConsumeCap(t *testing.T) {
 	probe := func(in dreamLeaderTarget) bool {
 		return strings.HasPrefix(in.session, "due-")
 	}
-	got := pickLeaderPasses(targets, maxLeaderDreamPasses, probe)
+	got, cursor := pickLeaderPasses(targets, 0, maxLeaderDreamPasses, maxLeaderProbesPerTick, probe)
 	if len(got) != maxLeaderDreamPasses {
 		t.Fatalf("got %d passes, want cap %d: %+v", len(got), maxLeaderDreamPasses, got)
 	}
 	if got[0].session != "due-1" || got[1].session != "due-2" {
 		t.Fatalf("skipped heads must not consume cap; got %+v", got)
+	}
+	// The cap fills at index 3; the cursor is the next unexamined index (4), not a full-wrap reset.
+	if cursor != 4 {
+		t.Fatalf("cursor = %d, want 4 (next unexamined seat)", cursor)
+	}
+}
+
+// TestPickLeaderPassesBoundsProbesAndRotatesCursor pins the P2 fix: a probe budget stops the scan mid-list and the
+// returned cursor resumes after the last examined seat next tick, so caught-up heads cannot force an unbounded RPC
+// scan or permanently starve the tail in stable order.
+func TestPickLeaderPassesBoundsProbesAndRotatesCursor(t *testing.T) {
+	targets := make([]dreamLeaderTarget, 12)
+	for i := range targets {
+		targets[i] = dreamLeaderTarget{session: "seat-" + strconv.Itoa(i)}
+	}
+	probed := make([]string, 0, maxLeaderProbesPerTick)
+	probe := func(in dreamLeaderTarget) bool {
+		probed = append(probed, in.session)
+		return false // all caught up: no passes, but every seat consumes probe budget
+	}
+	got, cursor := pickLeaderPasses(targets, 0, maxLeaderDreamPasses, maxLeaderProbesPerTick, probe)
+	if len(got) != 0 {
+		t.Fatalf("all-caught-up scan must yield no passes, got %+v", got)
+	}
+	if len(probed) != maxLeaderProbesPerTick {
+		t.Fatalf("probe count = %d, want budget %d", len(probed), maxLeaderProbesPerTick)
+	}
+	if cursor != maxLeaderProbesPerTick {
+		t.Fatalf("cursor = %d, want %d", cursor, maxLeaderProbesPerTick)
+	}
+	// Second tick resumes exactly at the cursor and probes the next window.
+	probed = nil
+	_, cursor2 := pickLeaderPasses(targets, cursor, maxLeaderDreamPasses, maxLeaderProbesPerTick, probe)
+	if len(probed) != maxLeaderProbesPerTick || probed[0] != targets[maxLeaderProbesPerTick].session {
+		t.Fatalf("second window must start at index %d, probed=%v", maxLeaderProbesPerTick, probed)
+	}
+	// The 16th examination wraps past the 12-seat list, so the cursor is the modulo position 4.
+	if cursor2 != 4 {
+		t.Fatalf("cursor2 = %d, want wrapped position 4", cursor2)
 	}
 }
 

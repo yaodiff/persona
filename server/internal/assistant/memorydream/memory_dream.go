@@ -214,10 +214,19 @@ func (c *Component) memoryDreamLeaders(ctx context.Context, b Binding, machine, 
 	}
 	// The cap counts only seats that actually have a pass-worthy input. The probe reads the watermark and transcript;
 	// a false result (not due / no new text / read error) skips the seat without consuming the cap, so two idle
-	// head-of-list leaders cannot starve later seats.
-	passes := pickLeaderPasses(eligible, maxLeaderDreamPasses, func(leader dreamLeaderTarget) bool {
-		return c.leaderHasNewInput(ctx, dh, st, leader, now)
-	})
+	// head-of-list leaders cannot starve later seats. Probing is additionally bounded per tick and rotates from the
+	// persisted cursor so a long list of due-but-caught-up leaders cannot spend the whole tick budget on Recent RPCs
+	// or permanently starve the tail in stable order.
+	c.leaderCursorMu.Lock()
+	cursor := c.leaderProbeCursor
+	c.leaderCursorMu.Unlock()
+	passes, nextCursor := pickLeaderPasses(eligible, cursor, maxLeaderDreamPasses, maxLeaderProbesPerTick,
+		func(leader dreamLeaderTarget) bool {
+			return c.leaderHasNewInput(ctx, dh, st, leader, now)
+		})
+	c.leaderCursorMu.Lock()
+	c.leaderProbeCursor = nextCursor
+	c.leaderCursorMu.Unlock()
 	for _, leader := range passes {
 		if ctx.Err() != nil {
 			return
@@ -230,17 +239,25 @@ func (c *Component) memoryDreamLeaders(ctx context.Context, b Binding, machine, 
 }
 
 // leaderSpaceEligible is the fail-closed space gate for a leader seat. It requires a live row whose subdirectory-aware
-// working space is empty (Health and every other space, including a space subdirectory, excluded), and then asks the
-// authoritative ConversationRowSpace resolution to positively confirm the regular space as known and empty. The second
-// check closes the unresolved logical-placeholder case: fleetSessionRow can return ok=true with empty Space/Cwd when
-// LogicalRowSpace cannot establish the segment's space, where runSpace alone would admit an unresolved possibly-private
-// leader into the shared regular note. This mirrors the known-and-empty predicate filterMemoryDreamSources applies.
+// working space is empty (Health and every other space, including a space subdirectory, excluded), then asks the
+// authoritative ConversationRowSpace resolution to positively confirm the regular space as known and empty, and
+// finally rejects a session with a persisted noted space assignment (which may live in the shared book even when the
+// row is a physical row the ConversationRowSpace resolution treats as regular). Any resolution/read error fails closed.
+// This mirrors the known-empty-plus-unnoted predicate filterMemoryDreamSources applies.
 func (c *Component) leaderSpaceEligible(ctx context.Context, row proto.Session, ok bool) bool {
 	if !ok || runSpace(row) != "" {
 		return false
 	}
 	space, known := c.host.ConversationRowSpace(ctx, row)
-	return leaderSpaceAllowed(row, true, space, known)
+	if !leaderSpaceAllowed(row, true, space, known) {
+		return false
+	}
+	noted, err := c.host.ReadNotedSpaces(ctx, []string{row.SessionID})
+	if err != nil {
+		c.host.Logf("memory dreaming: read noted space for leader %s: %v", row.SessionID, err)
+		return false
+	}
+	return noted[row.SessionID] == ""
 }
 
 // leaderSpaceAllowed is the pure predicate behind leaderSpaceEligible. The row-level runSpace check and the
@@ -249,20 +266,41 @@ func leaderSpaceAllowed(row proto.Session, rowOK bool, authoritativeSpace string
 	return rowOK && runSpace(row) == "" && spaceKnown && authoritativeSpace == ""
 }
 
-// pickLeaderPasses walks targets in stable order and returns at most limit targets for which probe is true. Probe
-// rejections do not consume the limit: the per-tick cap applies to actual passes, not to the first cheaply eligible
-// seats.
-func pickLeaderPasses(targets []dreamLeaderTarget, limit int, probe func(dreamLeaderTarget) bool) []dreamLeaderTarget {
-	out := make([]dreamLeaderTarget, 0, min(limit, len(targets)))
-	for _, target := range targets {
-		if len(out) >= limit {
-			break
-		}
+// maxLeaderProbesPerTick bounds the number of transcript/watermark probes one tick issues before it stops scanning, so
+// a large fleet of due-but-caught-up leaders cannot consume the 90s run context on Recent RPCs. The cursor rotates
+// across ticks so the unprobed tail is reached instead of being starved by the stable head.
+const maxLeaderProbesPerTick = 8
+
+// pickLeaderPasses scans targets in stable order starting at start (mod len), probing at most probeBudget seats and
+// returning at most limit seats for which probe is true. Probe rejections do not consume the pass cap, but every
+// examined seat consumes one probe budget. The returned cursor is the next index to start from (the first unexamined
+// seat, wrapping), so a budget-limited scan resumes where it stopped on the next tick. With no targets the cursor is 0.
+func pickLeaderPasses(targets []dreamLeaderTarget, start, limit, probeBudget int, probe func(dreamLeaderTarget) bool) ([]dreamLeaderTarget, int) {
+	n := len(targets)
+	if n == 0 {
+		return nil, 0
+	}
+	if start < 0 || start >= n {
+		start = 0
+	}
+	if probeBudget <= 0 {
+		probeBudget = n
+	}
+	out := make([]dreamLeaderTarget, 0, min(limit, n))
+	examined := 0
+	i := start
+	for examined < probeBudget && examined < n && len(out) < limit {
+		target := targets[i]
+		next := (i + 1) % n
+		examined++
+		i = next
 		if probe(target) {
 			out = append(out, target)
 		}
 	}
-	return out
+	// If the pass cap filled before the probe budget, still advance past the last examined seat so the cursor does
+	// not re-probe it first next tick; i already points at the seat after the final examined one.
+	return out, i
 }
 
 // leaderHasNewInput reports whether a leader is due for its daily pass and has new user text beyond its watermark. It
@@ -309,7 +347,8 @@ func checkpointKeyForRun(run Run, main string) string {
 }
 
 // recoveryLeaderScope reports whether a recovered progress record belongs to a direction leader for checkpoint-key
-// routing. New intents carry an explicit Scope; legacy intents (Scope empty) keep the session-vs-main heuristic.
+// routing. New intents carry an explicit Scope; the empty legacy zero keeps the session-vs-main heuristic. An
+// unrecognized non-empty scope fails toward main protection rather than being guessed.
 func recoveryLeaderScope(progress *Progress, currentMain string) bool {
 	if progress == nil {
 		return false
@@ -319,8 +358,10 @@ func recoveryLeaderScope(progress *Progress, currentMain string) bool {
 		return true
 	case progressScopeMain:
 		return false
-	default:
+	case "":
 		return progress.Session != "" && progress.Session != currentMain
+	default:
+		return false
 	}
 }
 

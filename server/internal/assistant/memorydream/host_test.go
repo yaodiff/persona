@@ -31,6 +31,8 @@ type fakeHost struct {
 	allowKB       bool
 	rowSpace      string
 	rowSpaceKnown bool
+	notedSpaces   map[string]string
+	notedErr      error
 	idle          bool
 }
 
@@ -95,7 +97,19 @@ func (fakeHost) QueryInboxConfig(context.Context) (assistantwire.InboxConfig, er
 	return assistantwire.InboxConfig{}, errNoFake
 }
 
-func (fakeHost) ReadNotedSpaces(context.Context, []string) (map[string]string, error) {
+func (h fakeHost) ReadNotedSpaces(_ context.Context, ids []string) (map[string]string, error) {
+	if h.notedErr != nil {
+		return nil, h.notedErr
+	}
+	if h.notedSpaces != nil {
+		out := make(map[string]string, len(ids))
+		for _, id := range ids {
+			if sp, ok := h.notedSpaces[id]; ok {
+				out[id] = sp
+			}
+		}
+		return out, nil
+	}
 	return nil, errNoFake
 }
 

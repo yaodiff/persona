@@ -28,8 +28,8 @@ const (
 // Checkpoint scope values persisted in MemoryDreamProgressRecord.Scope. They identify the pass that owns a recovered
 // run independently of the binding's current main session (the main chat can be rotated while a run is interrupted).
 const (
-	progressScopeMain   = "main"
-	progressScopeLeader = "leader"
+	progressScopeMain   = assistantwire.MemoryDreamProgressScopeMain
+	progressScopeLeader = assistantwire.MemoryDreamProgressScopeLeader
 )
 
 type target struct {
@@ -74,7 +74,7 @@ type Preferences struct {
 	host        PreferencesHost
 	evidence    bool
 	progressKey string
-	scope       string
+	scope       assistantwire.MemoryDreamProgressScope
 }
 
 func PreferencesOn(store Store, host PreferencesHost) Preferences {
@@ -90,7 +90,7 @@ func (p Preferences) WithProgressKey(key string) Preferences {
 
 // WithScope records the pass ownership on the persisted checkpoint so recovery identifies the scope even after the
 // binding's current main session changes. The main pass keeps the default main scope.
-func (p Preferences) WithScope(scope string) Preferences {
+func (p Preferences) WithScope(scope assistantwire.MemoryDreamProgressScope) Preferences {
 	p.scope = scope
 	return p
 }

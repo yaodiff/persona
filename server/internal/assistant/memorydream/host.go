@@ -114,6 +114,11 @@ type Component struct {
 	inFlightMu  sync.Mutex
 	activeRuns  map[assistantwire.MemoryDreamOperationID]int
 	activeUndos map[assistantwire.MemoryDreamOperationID]int
+
+	// leaderCursorMu guards leaderProbeCursor, the rotating per-tick scan position that bounds probes and avoids
+	// stable-order tail starvation. It is in-process only; each tick re-derives the eligible list from the directory.
+	leaderCursorMu    sync.Mutex
+	leaderProbeCursor int
 }
 
 // New is the memory dreaming on h.
