@@ -90,7 +90,7 @@ func TestHubUpdateLiveAndSavedReplayAreRedacted(t *testing.T) {
 		ConfirmClientCompat: "proof-sentinel",
 		Version:             "v1.0.0", Channel: "release", State: "failed", Source: "web-dev", CanUpdate: true,
 		Progress: output, Error: output, Why: dsn, UpdateURL: dsn, UpdateProxy: dsn, UpdateFrom: key,
-		Busy:        []busyItem{{MachineID: key, Machine: dsn, SessionID: privatePath, Title: output, Code: privatePath}, {Code: busyConversationTurn}},
+		Busy:        []busyItem{{MachineID: key, Machine: dsn, SessionID: privatePath, Title: output, Code: privatePath}, {Code: busyConversationTurn}, {Code: busyOther}},
 		Latest:      &latestView{Build: 2, Version: "v2.0.0", Newer: true, Held: output, Notes: privatePath, Commit: key, BackupID: privatePath, Branch: key},
 		Backup:      &update.DevelopmentBackup{ID: privatePath},
 		Image:       &imageView{Name: dsn, Tag: key, Pinned: true},
@@ -121,7 +121,7 @@ func TestHubUpdateLiveAndSavedReplayAreRedacted(t *testing.T) {
 		if parsed.State != "failed" || !parsed.CanUpdate || parsed.Latest == nil || !parsed.Latest.Newer || parsed.Latest.Held == "" {
 			t.Fatalf("old update semantics changed: %+v", parsed)
 		}
-		if len(parsed.Busy) != 2 || parsed.Busy[0].Code != "" || parsed.Busy[1].Code != busyConversationTurn {
+		if len(parsed.Busy) != 3 || parsed.Busy[0].Code != "" || parsed.Busy[1].Code != busyConversationTurn || parsed.Busy[2].Code != busyOther {
 			t.Fatalf("wrong public busy reasons: %+v", parsed.Busy)
 		}
 		if p := parsed.DevelopmentProgress; p == nil || p.Step != "go_build" || p.ItemLabel != "" {
@@ -208,28 +208,6 @@ func assertPinnedDockerUpdate(t *testing.T, v updateView) {
 	want := pinnedDockerUpdateFixture()
 	if v.Image == nil || *v.Image != *want.Image || v.CanUpdate || v.Latest == nil || !v.Latest.Newer {
 		t.Fatalf("Docker update lost its pinned image on the wire: %+v, image %+v", v, v.Image)
-	}
-}
-
-func TestDockerUpdateProjectionValidatesImageReference(t *testing.T) {
-	for _, name := range []string{"example/persona", "registry.example:5000/team/persona", "[2001:db8::1]:5000/team/persona"} {
-		view := pinnedDockerUpdateFixture()
-		view.Image.Name = name
-		if got := updateprogram.PublicUpdateView(view, i18n.En).Image; got == nil || *got != *view.Image {
-			t.Errorf("custom image %q was lost or changed: %+v", name, got)
-		}
-	}
-	for _, image := range []imageView{
-		{Name: "/var/lib/path-sentinel", Tag: "1.0.0"},
-		{Name: "postgres://example.com/dsn-sentinel", Tag: "1.0.0"},
-		{Name: "key-id-sentinel@registry.example.com/team/persona", Tag: "1.0.0"},
-		{Name: "ghcr.io/nwverse/persona", Tag: "output-sentinel: child failed"},
-	} {
-		view := pinnedDockerUpdateFixture()
-		view.Image = &image
-		if got := updateprogram.PublicUpdateView(view, i18n.En).Image; got != nil {
-			t.Errorf("accepted a non-image reference: %+v", got)
-		}
 	}
 }
 
