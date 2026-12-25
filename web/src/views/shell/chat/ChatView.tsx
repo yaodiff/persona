@@ -1681,13 +1681,11 @@ function ActiveChatView({ mid, sid, assistant, assistantManager, starting: launc
     ...pending.filter((p) => !p.waits && !p.removing).map((p) => ({ ...pendingRecord(p), posting: p.posting, queueing: p.queueing || p.queued })),
     ...outbox.filter((e) => e.state === "sent" && !e.wordsOnly && !pending.some((p) => p.id === e.id)),
   ], [pending, outbox]);
-  const recheckSends = useCancelledSends({ mid, sid, state, sends: acceptedSends, onCancelled: (id, patch) => {
-    const send = pending.find((p) => p.id === id) ?? outbox.find((e) => e.id === id && e.state === "sent");
-    if (!send) return;
-    noteRecoveryWithdrawal(recoveryScope, [id]);
-    settleMessageWithdrawn(mid, sid, [id]);
-    degradePendingToUnconfirmed(mid, sid, "raw" in send ? pendingRecord(send) : send, patch);
-    setPending((ps) => ps.filter((p) => p.id !== id));
+  const recheckSends = useCancelledSends({ mid, sid, state, sends: acceptedSends, onCancelled: ({ posting: _posting, queueing: _queueing, ...send }, patch) => {
+    noteRecoveryWithdrawal(recoveryScope, [send.id]);
+    settleMessageWithdrawn(mid, sid, [send.id]);
+    degradePendingToUnconfirmed(mid, sid, send, patch);
+    setPending((ps) => ps.filter((p) => p.id !== send.id));
   } });
 
   // A message of this tab's that Claude Code took back before answering it (#24231): the chat no longer draws it
@@ -3295,13 +3293,14 @@ function ActiveChatView({ mid, sid, assistant, assistantManager, starting: launc
     stopInFlight.current = true;
     setStopping(true);
     const waited = awaitingNow.current;
-    const cancelledQueuedIds = pendingRef.current.filter((p) => p.queueAccepted).map((p) => p.id);
+    const taken = pendingRef.current.filter((p) => p.queueAccepted).map(pendingRecord);
+    const cancelledQueuedIds = taken.map((p) => p.id);
     for (const qid of cancelledQueuedIds) queuedRemoving(qid, true);
     try {
       const { interruptAgent } = await import("../../../lib/interrupt-agent");
       const ack = await interruptAgent(mid, sid);
       if (cancelledQueuedIds.length) queuedRemoved(cancelledQueuedIds);
-      recheckSends();
+      recheckSends(taken);
       toast(t("chat-chatview.interrupted"));
       if (waited) setStoppedInput({ chat: `${mid}/${sid}`, id: waited });
       if (seq !== stopSeq.current) return;

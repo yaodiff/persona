@@ -21,22 +21,26 @@ const turnOver = (state: string) => state !== "working" && state !== "needs_you"
 
 /** Reads the receipts of the accepted sends when a turn ends, this page's Stop is answered or the connection returns.
  *  Only a cancellation changes a send: a read shows in the transcript, and anything else keeps waiting. Returns what to
- *  call once a Stop is answered: a message sent right after it can start a turn before the list shows this one over. */
+ *  call once a Stop is answered: a message sent right after it can start a turn before the list shows this one over.
+ *  `taken`: the sends that Stop took out of the hub's queue, which the page no longer holds. */
 export function useCancelledSends({ mid, sid, state, sends, onCancelled }: {
   mid: string;
   sid: string;
   state: string;
   sends: AcceptedSend[];
-  onCancelled: (id: string, patch: Partial<OutboxEntry>) => void;
-}): () => void {
+  onCancelled: (send: AcceptedSend, patch: Partial<OutboxEntry>) => void;
+}): (taken?: AcceptedSend[]) => void {
+  const taken = useRef<AcceptedSend[]>([]);
   const now = useRef(sends);
-  now.current = sends;
+  now.current = [...sends, ...taken.current.filter((t) => !sends.some((s) => s.id === t.id))];
   const due = useRef(new Set<string>()); // sent before a turn ended
   const begun = useRef(new Set<string>()); // a round began after the hub accepted it
   const [round, setRound] = useState(0);
   const over = turnOver(state);
 
-  const begin = useCallback(() => {
+  const begin = useCallback((stopped: AcceptedSend[] = []) => {
+    taken.current = [...taken.current, ...stopped];
+    now.current = [...now.current.filter((s) => !stopped.some((t) => t.id === s.id)), ...stopped];
     if (!now.current.length) return;
     for (const send of now.current) {
       due.current.add(send.id);
@@ -46,6 +50,7 @@ export function useCancelledSends({ mid, sid, state, sends, onCancelled }: {
   }, []);
 
   useEffect(() => () => {
+    taken.current = [];
     due.current.clear();
     begun.current.clear();
   }, [mid, sid]);
@@ -55,7 +60,7 @@ export function useCancelledSends({ mid, sid, state, sends, onCancelled }: {
     if (over || state === "working") wasWorking.current = !over;
   }, [over, state, begin]);
   // A short drop never shows as offline, so only the hello says that a push may have been missed.
-  useEffect(() => onHubEvent("hello", begin), [begin]);
+  useEffect(() => onHubEvent("hello", () => begin()), [begin]);
   // The POST can be answered after the Stop that cancelled its message.
   useEffect(() => {
     if (sends.some((s) => !s.posting && !begun.current.has(s.id) && (due.current.has(s.id) || (over && s.queueing)))) begin();
@@ -67,16 +72,20 @@ export function useCancelledSends({ mid, sid, state, sends, onCancelled }: {
     const current = () => getToken() === token && credentialOwner() === tokenOwner;
     const { patch, gone } = await readReceipt(mid, sid, { ...send, state: "sent" }, { token, tokenOwner, isAuthContextCurrent: current });
     if (gone) due.current.delete(send.id);
+    if (gone || patch?.cancelled) taken.current = taken.current.filter((t) => t.id !== send.id);
     if (!patch?.cancelled || !current() || !now.current.some((s) => s.id === send.id)) return;
     due.current.delete(send.id);
-    onCancelled(send.id, { ...patch, asked: { at, ok: true } });
+    onCancelled(send, { ...patch, asked: { at, ok: true } });
   });
   useEffect(() => {
     if (!round) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const next = (step: number) => {
-      if (step === CANCELLED_ASK_MS.length) return;
+      if (step === CANCELLED_ASK_MS.length) {
+        taken.current = []; // no receipt said cancelled: they stay gone, and later turns do not ask again
+        return;
+      }
       timer = setTimeout(() => {
         const waiting = now.current.filter((s) => due.current.has(s.id));
         if (!waiting.length) return;

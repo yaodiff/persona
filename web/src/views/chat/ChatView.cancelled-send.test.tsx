@@ -152,9 +152,9 @@ async function stop() {
   await act(async () => { host.querySelector<HTMLButtonElement>(`button[aria-label="${t("chat-composer.interrupt")}"]`)!.click(); });
   await settle();
 }
-async function push(state: string) {
+async function push(state: string, patch: Record<string, unknown> = {}) {
   hub.apply({ session: { state } });
-  await act(async () => hub.push({ type: "sessions", machine_id: MID, sessions: [{ ...store.getSession(MID, SID)!, state, status: state }] }));
+  await act(async () => hub.push({ type: "sessions", machine_id: MID, sessions: [{ ...store.getSession(MID, SID)!, state, status: state, ...patch }] }));
   await settle();
 }
 function expectCancelled(words: string) {
@@ -177,6 +177,31 @@ describe("a queued send cancelled by a Stop", () => {
     const reads = asked.length;
     await settle(40_000);
     expect(asked).toHaveLength(reads);
+  });
+
+  it.each(["cancelled", "unconfirmed"])("asks about a row that the hub's queue already listed (%s)", async (receipt) => {
+    await send(FIRST);
+    await accept(FIRST);
+    hub.apply({ session: { queued: [FIRST] } });
+    await act(async () => hub.push({ type: "sessions", machine_id: MID, sessions: [{ ...store.getSession(MID, SID)!, queued: [FIRST] }] }));
+    await settle(50);
+    expect(queued()).toHaveLength(1);
+    await stop();
+    hub.apply({ session: { queued: [] } });
+    await push("idle", { queued: [] });
+    expect(queued()).toEqual([]);
+    receipts[FIRST] = receipt;
+    await settle(1_500);
+    if (receipt === "cancelled") expectCancelled(FIRST);
+    else {
+      await settle(SENT_GRACE_MS);
+      expect(host.textContent).not.toContain(FIRST);
+      const reads = asked.length;
+      await push("working");
+      await push("idle");
+      await settle(2_000);
+      expect(asked).toHaveLength(reads);
+    }
   });
 
   it("does when the cancellation comes before the answer to the send", async () => {
